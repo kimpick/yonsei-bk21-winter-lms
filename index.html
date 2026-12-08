@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>선행연구 분석 실습 교안</title>
+<meta name="description" content="연세대 BK21 대학원생 워크숍: 학술 DB와 Claude로 선행연구를 분석하고 나의 핵심 연구 질문을 찾는 실습 교안">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<style>
+  :root{
+    --red:#E63946; --red-dk:#C1272D; --red-bg:#FFF1F2; --red-line:#F6C9CE;
+    --ink:#15171A; --body:#33373D; --muted:#6B7280; --faint:#9AA1AC;
+    --line:#E7E8EB; --soft:#F7F8FA; --bg:#F1F2F4; --white:#fff;
+    --green:#0E8A5F; --green-bg:#E6F5EE; --blue:#2458D3; --blue-bg:#ECF2FF;
+    --amber:#A85A06; --amber-bg:#FFF4E2; --purple:#6D3AD6; --purple-bg:#F2ECFF;
+    --r:14px; --top:58px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:calc(var(--top) + 12px)}
+  body{margin:0;background:var(--bg);color:var(--body);font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    font-size:15px;line-height:1.65;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+  button,input,textarea{font-family:inherit;font-size:inherit;color:inherit}
+  a{color:var(--blue)}
+
+  /* 상단 바 */
+  .top{position:fixed;inset:0 0 auto 0;height:var(--top);background:#1B1012;color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;z-index:30}
+  .top .brand{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .brand small{font-weight:500;color:#F3B9BF;margin-left:8px}
+  .prog{flex:1;display:flex;align-items:center;gap:10px;min-width:120px;max-width:420px;margin-left:auto}
+  .prog .bar{flex:1;height:8px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden}
+  .prog .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF7A85,#E63946);transition:width .3s}
+  .prog .txt{font-size:13px;font-weight:700;white-space:nowrap}
+  .tbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:9px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .tbtn:hover{background:rgba(255,255,255,.18)}
+  .menu-btn{display:none}
+
+  /* 레이아웃 */
+  .shell{display:grid;grid-template-columns:270px minmax(0,1fr);gap:0;padding-top:var(--top);min-height:100vh}
+  nav.side{position:sticky;top:var(--top);height:calc(100vh - var(--top));overflow:auto;background:#fff;border-right:1px solid var(--line);padding:16px 12px 40px}
+  .side .grp{font-size:11.5px;font-weight:800;color:var(--faint);letter-spacing:.06em;margin:14px 10px 6px}
+  .side a.item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+  .side a.item:hover{background:var(--soft)}
+  .side a.item.on{background:var(--red-bg);color:var(--red-dk)}
+  .side a.item .n{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+  .side a.item.on .n{background:var(--red);color:#fff;border-color:var(--red)}
+  .side a.item.done .n{background:var(--green);color:#fff;border-color:var(--green)}
+  .side a.item .t{flex:1;min-width:0}
+  .side a.item .c{font-size:11.5px;color:var(--faint);font-weight:700}
+  .side .subs{margin:2px 0 6px 46px;padding:0;list-style:none}
+  .side .subs a{display:flex;gap:7px;align-items:center;font-size:12.5px;color:var(--muted);text-decoration:none;padding:3px 4px;border-radius:6px}
+  .side .subs a:hover{color:var(--ink)}
+  .dot{flex:none;width:9px;height:9px;border-radius:50%;border:2px solid var(--line);background:#fff}
+  .dot.ok{border-color:var(--green);background:var(--green)}
+  .dot.opt{border-style:dashed}
+
+  main{padding:28px 32px 120px;max-width:920px;width:100%}
+
+  /* 페이지 머리 */
+  .phead{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:26px 28px;margin-bottom:18px}
+  .phead .kick{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:var(--red);letter-spacing:.06em}
+  .phead h1{font-size:27px;line-height:1.3;color:var(--ink);margin:6px 0 8px;letter-spacing:-.03em}
+  .phead .one{font-size:16px;color:var(--body);margin:0}
+  .phead .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:4px 11px;color:var(--body)}
+  .chip.out{background:var(--red-bg);border-color:var(--red-line);color:var(--red-dk)}
+  .minimap{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+  .minimap a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:12.5px;font-weight:700;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px 10px}
+  .minimap a.ok{color:var(--green);border-color:#BFE4D2;background:var(--green-bg)}
+
+  /* 세부 단계 카드 */
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px;overflow:hidden}
+  .card.isdone{border-color:#BFE4D2}
+  .card > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:18px 22px}
+  .card > summary::-webkit-details-marker{display:none}
+  .card .sid{flex:none;font-size:13px;font-weight:800;color:var(--red);background:var(--red-bg);border-radius:8px;padding:4px 9px}
+  .card.isdone .sid{color:var(--green);background:var(--green-bg)}
+  .card .stitle{flex:1;font-size:17.5px;font-weight:800;color:var(--ink);line-height:1.35}
+  .card .sm{font-size:12.5px;color:var(--faint);font-weight:700;white-space:nowrap}
+  .badge{font-size:11.5px;font-weight:800;border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .badge.demo{background:var(--purple-bg);color:var(--purple)}
+  .badge.opt{background:var(--amber-bg);color:var(--amber)}
+  .badge.ok{background:var(--green);color:#fff}
+  .badge.zone{background:var(--blue-bg);color:var(--blue)}
+  .opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .opt{border:1px dashed #CFD2D8;background:#fff;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:600;color:var(--body);cursor:pointer}
+  .opt:hover{border-color:var(--red);color:var(--red-dk)}
+  .plist{margin:6px 0 0;padding-left:20px}
+  .plist li{margin:4px 0;font-size:14px}
+  .card .caret{width:10px;height:10px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg);margin:0 4px 4px 0;transition:transform .2s}
+  .card[open] .caret{transform:rotate(225deg);margin:4px 4px 0 0}
+  .cbody{padding:0 22px 22px}
+  .why{background:var(--soft);border-radius:11px;padding:12px 15px;font-size:14px;color:var(--body);margin-bottom:6px}
+  .why b{color:var(--ink)}
+
+  .beat{position:relative;padding:16px 0 4px 46px;border-top:1px dashed var(--line);margin-top:14px}
+  .beat:first-of-type{border-top:none}
+  .beat .bn{position:absolute;left:0;top:16px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+  .beat h3{font-size:15.5px;color:var(--ink);margin:4px 0 4px}
+  .beat .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
+
+  .fld{margin:10px 0}
+  .fld label{display:block;font-size:13.5px;font-weight:700;color:var(--ink);margin-bottom:4px}
+  .fld .hint{font-size:12.5px;color:var(--muted);margin:-2px 0 6px}
+  .fld input,.fld textarea{width:100%;border:1px solid #D7D9DE;border-radius:10px;padding:10px 12px;background:#fff;line-height:1.55;outline:none}
+  .fld textarea{min-height:76px;resize:vertical}
+  .fld input:focus,.fld textarea:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(230,57,70,.12)}
+  .fld .eg{font-size:12px;color:var(--faint);margin-top:4px}
+  .fld .eg b{color:var(--muted);font-weight:600}
+
+  .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+  .tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .pbox{position:relative;background:#1E2126;color:#E9EAEC;border-radius:12px;padding:16px 16px 14px;font-size:13.5px;line-height:1.7}
+  .pbox pre{margin:0;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;font-family:inherit}
+  .pbox .slot{background:#4A2E31;color:#FFB3BA;border-radius:5px;padding:0 4px}
+  .pbox mark{background:#2F4A3C;color:#B8F0D2;border-radius:5px;padding:0 4px}
+  .pbox .copy{position:absolute;top:10px;right:10px;background:var(--red);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;font-size:12.5px;cursor:pointer}
+  .pbox .copy.ok{background:var(--green)}
+  .pnote{font-size:12.5px;color:var(--muted);margin-top:8px}
+  .pnote.warn{color:var(--red-dk);font-weight:600}
+  .rows{margin-top:10px;display:grid;gap:6px}
+  .row{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:13.5px;align-items:start}
+  .row .k{font-weight:700;color:var(--muted)}
+  .row.pick .k{color:var(--red-dk)}
+  .follow{margin-top:10px;background:var(--blue-bg);border-radius:10px;padding:10px 14px;font-size:13px}
+  .follow b{color:var(--blue)}
+  .follow p{margin:6px 0 0}
+
+  details.ex{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:#fff}
+  details.ex > summary{cursor:pointer;padding:11px 14px;font-weight:700;font-size:14px;color:var(--ink);list-style:none;display:flex;align-items:center;gap:8px}
+  details.ex > summary::-webkit-details-marker{display:none}
+  details.ex > summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .2s}
+  details.ex[open] > summary::before{transform:rotate(45deg)}
+  details.ex .exb{padding:0 14px 14px}
+  .res{margin:4px 0 0;padding-left:18px}
+  .res li{margin:4px 0;font-size:14px}
+  .figs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
+  .figs figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft);cursor:zoom-in}
+  .figs img{display:block;width:100%;height:150px;object-fit:cover;object-position:top}
+  .figs figcaption{font-size:12px;color:var(--muted);padding:7px 9px;line-height:1.45}
+  .err{margin-top:10px;background:var(--amber-bg);border-left:4px solid #E3A13B;border-radius:8px;padding:10px 13px;font-size:13.5px}
+  .err b{display:block;color:var(--amber);margin-bottom:2px}
+
+  .hooks{display:grid;gap:7px;margin:8px 0 4px}
+  .hook{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:start;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}
+  .hook .d{font-size:12px;font-weight:800;color:var(--red-dk)}
+  .samplepick{margin-top:8px;font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:9px 12px}
+  .samplepick b{color:var(--ink)}
+  .tag{display:inline-block;font-size:11px;font-weight:800;border-radius:5px;padding:1px 6px;margin-left:4px}
+  .tag.real{background:var(--green-bg);color:var(--green)}
+  .tag.eg{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+  .mine{margin-top:12px;background:var(--red-bg);border:1px solid var(--red-line);border-radius:12px;padding:6px 14px 8px}
+  .checkline{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:10px 0 0;cursor:pointer}
+  .checkline input{width:18px;height:18px;margin-top:3px;accent-color:var(--green);flex:none}
+
+  .donebar{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .donebtn{background:var(--ink);color:#fff;border:none;border-radius:10px;padding:11px 18px;font-weight:800;cursor:pointer}
+  .donebtn[disabled]{background:#C9CCD2;cursor:not-allowed}
+  .donebtn.isdone{background:var(--green)}
+  .donebar .msg{font-size:13px;color:var(--muted)}
+
+  .outbox{background:#fff;border:2px solid var(--ink);border-radius:var(--r);padding:20px 22px;margin:22px 0 16px}
+  .outbox h2{font-size:18px;margin:0 0 4px;color:var(--ink)}
+  .outbox p{margin:0 0 6px;font-size:13.5px;color:var(--muted)}
+  .pager{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+  .pager a{flex:1;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;color:var(--ink);font-weight:700}
+  .pager a small{display:block;color:var(--faint);font-weight:600;font-size:12px}
+  .pager a.next{text-align:right}
+
+  .panel{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:16px}
+  .panel h2{font-size:19px;color:var(--ink);margin:0 0 10px}
+  .panel p{margin:6px 0}
+  .loop3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 4px}
+  .loop3 div{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .loop3 b{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;margin-bottom:4px}
+  .loop3 b i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px}
+  .loop3 span{font-size:13.5px;color:var(--muted)}
+  .flowline{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+  .flowline a{text-decoration:none;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--ink)}
+  .flowline a b{display:block;font-size:12px;color:var(--red)}
+  .flowline a span{display:block;font-weight:700;font-size:13.5px;line-height:1.35;margin:2px 0}
+  .flowline a small{color:var(--faint);font-weight:700}
+  .note{background:var(--blue-bg);border-radius:12px;padding:12px 16px;font-size:14px;margin:10px 0}
+  .note.warn{background:var(--amber-bg)}
+  .note b{color:var(--ink)}
+  .dlrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .btn{background:#fff;border:1px solid #CFD2D8;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;font-size:13.5px}
+  .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+  .btn:hover{filter:brightness(.97)}
+  table.t{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.t th{text-align:left;background:var(--soft);color:var(--muted);font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+  table.t td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  .flow-q{counter-reset:q;list-style:none;padding:0;margin:8px 0}
+  .flow-q li{counter-increment:q;position:relative;padding:10px 12px 10px 48px;border:1px solid var(--line);border-radius:10px;margin:7px 0;background:#fff}
+  .flow-q li::before{content:counter(q);position:absolute;left:12px;top:10px;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+  .flow-q li small{display:block;color:var(--faint);font-weight:700;font-size:12px}
+  .flow-q li .w{color:var(--muted);font-size:13.5px}
+  .empty{color:var(--faint);font-size:14px}
+  .storewarn{display:none;background:var(--amber-bg);color:var(--amber);font-size:13px;font-weight:600;padding:8px 14px;border-radius:10px;margin-bottom:14px}
+
+  .lb{position:fixed;inset:0;background:rgba(10,10,12,.86);display:none;align-items:center;justify-content:center;z-index:60;padding:20px;cursor:zoom-out}
+  .lb.on{display:flex}
+  .lb img{max-width:100%;max-height:88vh;border-radius:8px;background:#fff}
+  .lb p{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#ddd;font-size:13px;margin:0;padding:0 20px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;font-size:13.5px;font-weight:600;opacity:0;transition:.25s;z-index:70;pointer-events:none}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr}
+    nav.side{position:fixed;left:0;top:var(--top);width:min(300px,86vw);z-index:40;transform:translateX(-100%);transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.15)}
+    nav.side.open{transform:none}
+    .menu-btn{display:inline-block}
+    .top .brand small{display:none}
+    .prog .txt{font-size:12px}
+    main{padding:18px 16px 100px}
+    .phead{padding:20px}
+    .phead h1{font-size:23px}
+    .cbody{padding:0 16px 18px}
+    .card > summary{padding:15px 16px}
+    .beat{padding-left:0}
+    .beat .bn{position:static;display:inline-grid;margin-bottom:4px;width:28px;height:28px;font-size:13px}
+    .row,.hook{grid-template-columns:1fr;gap:2px}
+    .loop3,.flowline{grid-template-columns:1fr 1fr}
+    .top .tbtn.hide-m{display:none}
+  }
+  @media (max-width:520px){ .loop3{grid-template-columns:1fr} .prog{max-width:none} }
+  @media print{
+    .top,nav.side,.pager,.donebar,.pbox .copy,.tabs{display:none!important}
+    .shell{display:block;padding:0} main{max-width:none;padding:0}
+    details{display:block} details > *{display:block}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="tbtn menu-btn" id="menuBtn" type="button" aria-label="목차 열기">목차</button>
+  <div class="brand">선행연구 분석 실습<small>연세대 BK21 겨울 워크숍</small></div>
+  <div class="prog" title="완료한 세부 단계 비율"><div class="bar"><i id="progBar"></i></div><span class="txt" id="progTxt">0%</span></div>
+  <button class="tbtn hide-m" type="button" data-go="#package">내 기록 내보내기</button>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="교안 목차"></nav>
+  <main id="main"></main>
+</div>
+<div class="lb" id="lb"><img alt=""><p></p></div>
+<div class="toast" id="toast"></div>
+
+<script id="content" type="application/json">{"intro": {"lead": "오늘은 학술 DB와 Claude로 선행연구를 따라가며, 내가 정말 궁금한 연구 질문 하나를 찾습니다. Claude가 검색하고 정리하는 동안 나는 고르고, 묻고, 왜 궁금한지 적습니다.", "flowNote": "STEP 5는 선택입니다. 빨리 끝난 사람만 합니다.", "prep": ["STEP 0-1의 설치와 접속 확인을 워크숍 전에 끝내 옵니다.", "내 관심 분야(도메인)와 시작 키워드 2개를 정해 옵니다.", "사전 설문에 적은 '연구 대상'과 '지금 궁금한 질문'을 가져옵니다."], "schedule": [["13:00", "STEP 0 시작 준비 (30분)"], ["13:30", "STEP 1 연구 대상 정하기 (20분)"], ["13:50", "STEP 2-1 검색식 완성하기 (40분)"], ["14:30", "STEP 2-2·2-4 논문 모으기와 지형도 그리기 (30분)"], ["15:00", "STEP 3 핵심 논문 읽기 (30분)"], ["15:30", "STEP 4 연구 질문 모으기 (30분) · STEP 5는 선택"], ["16:00", "STEP 6 핵심 연구 질문 정하기 (30분)"], ["16:30", "버퍼 · 우수 사례 발표 (30분)"]], "usage": [], "roles": [], "sample": ["각 세부 단계에는 '내 연구용' 프롬프트와 '샘플 주제로 채운 예시'가 함께 있습니다."], "remember": []}, "closing": [{"id": "k9_pair", "label": "옆 사람과 짝을 지어 시작할 때 질문과 최종 핵심 연구 질문을 3분씩 설명했다", "hint": ""}, {"id": "k9_survey", "label": "사후 설문에 최종 핵심 연구 질문을 적어 냈다", "hint": ""}, {"id": "k9_skill", "label": "단계별 스킬 파일을 내려받아 작업 폴더에 넣었다", "hint": ""}, {"id": "k9_export", "label": "이 페이지에서 내 기록을 마크다운 파일로 내려받아 작업 폴더에 넣었다", "hint": ""}, {"id": "k9_submit", "label": "연구 질문 패키지 제출 기한과 방법을 확인했다", "hint": ""}], "steps": [{"id": "step0", "num": 0, "title": "시작 준비", "minutes": 30, "oneLine": "Claude Code와 Chrome을 연결하고, 내 작업 폴더를 만들고, Claude가 학술 DB 화면을 읽어 오는지 확인합니다. 사용량과 도구 역할도 여기서 익힙니다.", "outcome": "Claude와 연결된 내 작업 폴더", "substeps": [{"id": "0-1", "title": "설치와 접속 확인하기", "minutes": 8, "mode": "실습", "badge": "워크숍 전에 해 오기", "why": "", "itemsTitle": "하나씩 확인하기", "items": [{"id": "k0_plan", "label": "Claude 유료 플랜(Pro 이상) 계정으로 로그인했다", "hint": "무료 플랜, API 키 인증, 다른 회사 클라우드를 거친 계정으로는 Chrome 연결이 되지 않습니다."}, {"id": "k0_app", "label": "Claude 데스크톱 앱을 설치하고 Code 화면을 열었다", "hint": "Windows와 macOS 모두 됩니다."}, {"id": "k0_ext", "label": "Chrome에 Claude in Chrome 확장을 설치하고, 데스크톱 앱과 같은 계정으로 로그인했다", "hint": "Chrome 웹 스토어의 공식 확장, 1.0.36 이상. 계정이나 조직이 다르면 연결되지 않습니다."}, {"id": "k0_db", "label": "Chrome에서 도서관 교외접속으로 Web of Science와 Scopus에 들어가 봤다", "hint": "각 DB 첫 화면에 기관 이름이 보이면 됩니다."}], "aiDoes": ""}, {"id": "0-2", "title": "내 작업 폴더 만들기", "minutes": 7, "mode": "실습", "why": "", "before": [{"id": "s0_who", "label": "나는 누구인가요", "hint": "", "type": "short", "sample": "비교문학 석사 2학기"}, {"id": "s0_interest", "label": "요즘 궁금한 현상 한 문장", "hint": "", "type": "long", "sample": "한강 소설이 여러 언어로 번역되고, 요즘은 기계 번역·AI 번역도 나오는데 이것들이 어떻게 다른지 궁금하다."}, {"id": "s0_question", "label": "시작할 때 내 질문", "hint": "", "type": "long", "sample": "한강 소설의 번역본과 AI 번역은 무엇이 다를까?"}], "files": ["CLAUDE.md", "연구자_노트.md", "AI_활용_기록.md"], "itemsTitle": "폴더 정리하기", "items": [{"id": "k0_folder", "label": "컴퓨터에 내 작업 폴더를 만들고(예: 내연구_홍길동), 세 파일을 넣었다", "hint": "CLAUDE.md에는 위에 적은 내용이 이미 들어가 있습니다."}, {"id": "k0_sub", "label": "작업 폴더 안에 '원문', '자료', '산출물' 폴더를 만들었다", "hint": "원문 폴더에는 내가 내려받은 논문 PDF를, 자료 폴더에는 학술 DB에서 내보낸 목록 파일(CSV·Excel)을, 산출물 폴더에는 Claude가 만든 결과를 둡니다."}, {"id": "k0_open", "label": "데스크톱 앱 Code 화면에서 이 작업 폴더를 열고 새 세션을 시작했다", "hint": "권한 모드는 기본값(작업마다 묻기)으로 둡니다."}], "aiDoes": ""}, {"id": "0-3", "title": "연결 확인하기", "minutes": 15, "mode": "실습", "why": "", "template": "CLAUDE.md를 읽고 연구 맥락에 빈칸이 있으면 알려 줘.\n그다음 Chrome에서 Web of Science 첫 화면을 열어 기관 인증 표시가 보이는지 확인해 줘.", "aiDoes": "", "iPick": "사이트 접근 승인 창이 뜨면 학술 DB 사이트만 허용합니다.", "itemsTitle": "결과 확인하기", "items": [{"id": "k0_conn", "label": "Claude가 Web of Science 화면의 기관 표시를 읽어 왔다", "hint": "'Browser extension is not connected'가 나오면 확장과 앱의 계정이 같은지 보고, Chrome과 앱을 다시 켭니다."}, {"id": "k0_rules", "label": "실습 중 지킬 것을 읽었다", "hint": "Chrome 창은 최소화하지 않습니다."}, {"id": "k0_roles", "label": "WoS Research Assistant와 Claude가 각각 무엇을 맡는지 읽었다", "hint": "Research Assistant는 검색이 빠르고 사용량을 거의 쓰지 않으며 DB 안의 논문 정보를 바로 봅니다."}]}], "output": {"title": "연결이 안 될 때", "fields": []}}, {"id": "step1", "num": 1, "title": "연구 대상 정하기", "minutes": 20, "oneLine": "막연한 관심을 연구 대상 후보로 바꾸고, 학술 DB 검색 건수를 근거로 하나를 고릅니다.", "outcome": "내 연구 대상 한 문장과 고른 근거(검색 건수)가 담긴 연구 대상 정의서가 남습니다.", "substeps": [{"id": "1-1", "title": "관심을 연구 대상 후보로 바꾸기", "minutes": 8, "mode": "실습", "why": "", "before": [{"id": "s1_1_kw", "label": "시작 키워드 2개", "hint": "", "type": "short", "sample": "한강 『채식주의자』, 기계·AI 번역"}, {"id": "s1_1_cand", "label": "지금 떠오르는 후보", "hint": "", "type": "short", "sample": "아직 없음"}, {"id": "s1_1_lang", "label": "읽을 수 있는 언어와 구할 수 있는 자료", "hint": "", "type": "short", "sample": "한국어와 영어. 원작 단행본과 영역본은 도서관에서 구할 수 있다."}], "template": "내 관심을 연구 대상 후보로 바꾸고 싶어.\n- 시작 키워드: {{s1_1_kw}}\n- 지금 떠오르는 후보: {{s1_1_cand}}\n- 읽을 수 있는 언어와 자료: {{s1_1_lang}}\n후보 대상 | 비교 축 | 필요한 자료 | 예상 어려움 표를 만들고, 후보마다 DB에서 건수를 셀 영어 검색어를 붙여 줘.\n산출물/step1_후보표.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "", "check": "내가 적은 후보가 표에 들어갔는지, 선행연구 양을 짐작해 적은 칸이 없는지 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["출간 번역본을 이미 학습했을 가능성(데이터 오염)은 어떻게 확인하고, 연구 설계에서 어떻게 피할 수 있어? (LLM 번역 후보의 예상 어려움에서)", "'이미 연구가 많을 수 있음'이 꼭 불리한 걸까? 쌓인 논쟁이 오히려 출발점이 되는 경우를 알려 줘. (원작과 영역본 후보의 예상 어려움에서)", "내가 읽을 수 있는 언어와 구할 수 있는 자료만으로 실제 해 볼 수 있는 후보는 어느 것이고, 각각 무엇이 모자라? (후보 표의 필요한 자료 열에서)", "후보별 검색어 가운데 다른 뜻의 단어나 다른 분야 문헌이 섞일 위험이 큰 것은 어느 것이야? (후보별 검색어에서)"], "pick": {}}}, {"id": "1-2", "title": "검색 건수로 범위 정하기", "minutes": 12, "mode": "실습", "why": "", "before": [{"id": "s1_2_queries", "label": "검색할 후보와 검색어", "hint": "", "type": "long", "sample": "한강 작품 4개(채식주의자, 소년이 온다, 흰, 작별하지 않는다·희랍어 시간)를 견준다. WoS는 TS=(\"Han Kang\" AND Vegetarian)처럼 작가명과 작품명으로 찾고, 번역 연구 전체는 TS=(\"Han Kang\" AND translat*)로 본다. DBpia는 '한강 + 작품명 + 번역'으로 찾는다."}, {"id": "s1_2_bar", "label": "'연구가 쌓여 있다'고 볼 내 기준", "hint": "", "type": "short", "sample": "따로 정한 숫자는 없다. 후보끼리 건수를 견주어 가장 많이 쌓인 쪽을 본다."}], "template": "후보의 선행연구 양을 검색 건수로 비교하고 싶어.\n- 후보와 검색어: {{s1_2_queries}}\n- '연구가 쌓여 있다'고 볼 내 기준: {{s1_2_bar}}\nChrome에서 WoS와 Scopus로 검색해 DB | 검색어 | 건수 | 상위 5건 제목 표를 만들어 줘.\n비교표를 보여 주고 멈춰. 연구 대상은 내가 고를게.\n고르면 산출물/step1_연구대상_정의서.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "검색어 실행을 승인하고, 비교표를 본 뒤 연구 대상 하나를 고릅니다.", "check": "표의 건수를 DB 화면 숫자와 직접 맞춰 보고, 고른 대상의 자료를 실제로 구할 수 있는지 확인합니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["영역본 논쟁 5건은 각각 무엇을 문제 삼았고, 서로 어디서 의견이 갈려? (translat* 16건의 가장 큰 갈래에서)", "기계 번역·AI 번역 비교가 0건인 것은 정말 연구가 없어서일까, 검색어나 WoS가 싣는 학술지 범위 때문일까? (WoS 0건과 DBpia 결과의 차이에서)", "DBpia에 번역 연구가 있는 언어 가운데 내가 읽을 수 있는 언어로 좁히면 어떤 비교가 가능해? (DBpia 다국어 번역 연구에서)", "61건은 한 단어로 검색해 넓게 잡혔을 수 있어. 다른 후보와 같은 따옴표 방식으로 다시 세면 몇 건이야? (작품별 검색어의 차이에서)"], "pick": {}}}], "output": {"title": "Step 1 산출물", "fields": [{"id": "o1_target", "label": "내 연구 대상 한 문장", "hint": "", "type": "long"}]}}, {"id": "step2", "num": 2, "title": "연구 지형도 그리기", "minutes": 70, "oneLine": "검색식을 완성하고, 내가 고른 기준으로 WoS와 Scopus에서 논문을 30건씩 모아 합친 뒤, 비슷한 연구끼리 묶어 지도로 정리합니다.", "outcome": "50건 이하의 통합 논문 목록, 연구 묶음 지도, 앵커 논문을 찾을 묶음 하나가 남습니다.", "substeps": [{"id": "2-1", "title": "Research Assistant로 검색식 완성하기", "minutes": 40, "mode": "실습", "why": "", "before": [{"id": "s2_1_q", "label": "RA에 던질 질문", "hint": "", "type": "long", "sample": "한강의 소설 『채식주의자』(The Vegetarian)의 여러 언어 번역본, 그리고 기계 번역·AI(대규모 언어모델) 번역을 비교 분석한 선행 연구에는 어떤 것들이 있나요? 영향력 있는 연구 흐름도 알려주세요."}, {"id": "s2_1_mix", "label": "섞이면 안 되는 다른 뜻", "hint": "", "type": "short", "sample": "작품명 The Vegetarian이 식단의 '채식주의자'와 같은 단어임"}, {"id": "s2_1_period", "label": "기간", "hint": "", "type": "short", "sample": "2015–2026 (문학 기계 번역 연구가 본격화된 시기부터)"}, {"id": "s2_1_types", "label": "자료 유형", "hint": "", "type": "short", "sample": "Article, Review, Proceedings Paper"}, {"id": "s2_1_field", "label": "검색 범위(필드)", "hint": "", "type": "short", "sample": "TS로 시작하고, 500건이 넘으면 TI·AK로 좁힌다"}], "template": "Chrome에서 Web of Science Research Assistant를 열고 내 질문을 그대로 넣어 줘: {{s2_1_q}}\n섞이면 안 되는 다른 뜻: {{s2_1_mix}}\nRA의 검색식을 아래 조건을 넣은 고급검색 식으로 완성해 줘.\n- 기간: {{s2_1_period}}\n- 자료 유형: {{s2_1_types}}\n- 검색 범위(필드): {{s2_1_field}}\n내가 식을 확정하면 Scopus 식으로도 바꿔 산출물/step2_검색식.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "RA가 만든 검색식을 그대로 쓸지, 고쳐서 쓸지 내가 정하고 WoS 식을 확정합니다.", "check": "근거 문헌 제목을 하나씩 읽고, 내 주제와 무관한 논문이 섞였는지 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["RA는 『채식주의자』를 직접 비교한 논문이 '제한적'이라고 했다. 범위를 소설 전체로 넓히면 어떤 비교 연구가 나오는가?", "근거 문헌 두 편은 시와 희곡을 다룬다. 장르가 다른 연구의 결론을 소설 번역에 빌려 써도 되는가?", "작품명이 일반 명사와 겹친다면 작가명, 원제, 번역가 이름 중 무엇으로 검색해야 빠지는 논문이 가장 적은가?", "RA가 근거로 든 문헌은 3건뿐이다. 같은 검색식을 고급검색에 넣으면 몇 건이 나오고, RA는 무엇을 기준으로 3건을 골랐는가?"], "pick": {}}}, {"id": "2-2", "title": "내 기준으로 논문 모으기 (WoS·Scopus 각 30건)", "minutes": 10, "mode": "실습", "badge": "", "why": "", "before": [{"id": "s2_2_criteria", "label": "논문을 고르는 내 기준", "hint": "", "type": "long", "sample": "주제 적합도(문학 텍스트의 기계·LLM 번역과 사람 번역 비교) 우선, 기간 2015–2026, 피인용과 연평균 피인용은 참고로 표시", "options": ["주제 적합도(내 키워드와 얼마나 맞는지) 우선", "최신 연구 우선(최근 1·3·5년)", "피인용 수는 참고로 표시", "연평균 피인용 참고(최근 논문 보정)", "저널 영향력 지수(JIF) 참고", "학술지 논문(Article)만", "리뷰 논문 포함"]}], "template": "산출물/step2_검색식.md의 WoS 식과 Scopus 식으로 논문을 모을 거야.\n논문을 고르는 내 기준: {{s2_2_criteria}}\n내 기준에 맞는 정렬과 필터를 제안하고, 내가 확인하면 두 DB에서 실행해 줘.\nDB마다 위에서 30건을 내보내는 방법을 알려 줘. 내보낸 파일은 내가 자료/ 폴더에 넣을게.\n끝나면 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "정렬·필터를 승인하고, DB별 30건을 직접 내보내 자료/ 폴더에 넣습니다.", "check": "내보낸 파일의 건수가 DB 화면에서 고른 건수와 같은지, 초록·키워드 열이 들어 있는지 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["공동인용 1위는 같은 저자들의 2020년 논문이다. 2020년 논문과 2022년 논문은 무엇이 이어지고 무엇이 달라졌는가?", "2015–2022년 논문은 인용이 쌓인 시간이 길다. 연평균 피인용으로 다시 줄 세우면 최근 LLM 번역 연구가 위로 올라오는가?", "연구자 필터에서 Toral이 6편으로 가장 많다. 이 연구자 그룹이 쓴 평가 방법을 내 연구 대상에 그대로 쓸 수 있는가?", "피인용 수는 WoS 기준이다. 학회 논문인 Karpinska & Iyyer (2023)를 다른 DB의 피인용으로 다시 보면 순위가 달라지는가?"], "pick": {}}}, {"id": "2-4", "title": "두 DB를 합쳐 연구 지형도 그리기", "minutes": 20, "mode": "실습", "badge": "", "why": "", "before": [{"id": "s2_4_mine", "label": "내가 먼저 묶어 본 연구 묶음", "hint": "", "type": "long", "sample": "한강 번역 비평 / 문학 기계·LLM 번역 평가 / 국내 다국어·AI 번역 연구"}, {"id": "s2_4_curious", "label": "가장 궁금한 묶음과 그 이유", "hint": "", "type": "short", "sample": "한강 번역 비평과 문학 기계·LLM 번역 평가. 두 묶음 모두 '창의성'을 축으로 움직이는 것 같아서"}], "template": "자료/ 폴더의 WoS·Scopus 파일을 합치고 중복을 빼서 산출물/step2_통합목록.md에 저장해 줘.\n- 내가 먼저 묶어 본 연구 묶음: {{s2_4_mine}}\n- 가장 궁금한 묶음과 이유: {{s2_4_curious}}\n초록과 키워드로 연구 묶음을 나눠 묶음 | 논문 수 | 대표 논문 | 핵심 쟁점 표를 만들고, 내 묶음과 다른 곳을 보여 줘.\n앵커 논문을 찾을 묶음은 내가 고를게. 고르면 산출물/step2_연구지형도.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "내 키워드와 가장 가까운 연구 묶음 하나를 앵커 논문을 찾을 묶음으로 내가 고릅니다.", "check": "통합 목록의 건수와 중복 제거 결과를 내보낸 파일과 맞춰 봅니다. [추론](Claude가 추론한 내용) 표시가 붙은 문장도 따로 확인합니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["A의 창의성 정의(수용성과 새로움)로 D의 『채식주의자』 영역본 논쟁을 다시 분류하면 무엇이 보이는가?", "피인용 합계로는 A(305)가 압도적이다. 연평균 피인용으로 보거나 학회 논문·프리프린트를 넣으면 B(LLM 문학 번역 평가)의 비중이 달라지는가?", "C 군집 6편 중 4편이 중국어로 옮긴 번역을 다룬다. 한국어 원문에서도 같은 결과가 나올지 보려면 어느 군집과 이어야 하는가?", "DB 사이에 겹친 논문이 2편뿐이다. 연구가 정말 적어서인지, 검색식과 DB 수록 범위 때문인지 어떻게 가려낼 수 있는가?"], "pick": {}}}], "output": {"title": "Step 2 산출물", "fields": [{"id": "o2_cluster", "label": "내가 고른 연구 묶음", "hint": "", "type": "short"}, {"id": "o2_anchor", "label": "앵커 후보 논문", "hint": "", "type": "long"}]}}, {"id": "step3", "num": 3, "title": "핵심 논문 깊이 읽기", "minutes": 30, "oneLine": "내 연구의 기준이 될 핵심 논문 한 편을 고르고, 뼈대를 뜯어보고, 핵심 주장과 숫자를 원문과 맞춰 봅니다. 저자가 밝힌 의의와 한계는 따로 모읍니다.", "outcome": "쪽수가 달린 논문 뼈대 표, 저자가 밝힌 의의와 한계, 숫자 확인표가 담긴 앵커 논문 분석 노트가 남습니다.", "substeps": [{"id": "3-1", "title": "핵심 논문(앵커) 고르기", "minutes": 8, "mode": "실습", "why": "", "before": [{"id": "s3_1_criterion", "label": "앵커 논문을 고르는 내 기준", "hint": "", "type": "short", "sample": "창의성을 재는 방법을 가져다 쓸 수 있는가를 먼저 보고, 피인용 영향력과 원문 공개 여부를 함께 본다."}, {"id": "s3_1_cand", "label": "마음에 둔 후보", "hint": "", "type": "short", "sample": "Guerberof-Arenas & Toral (2022) Creativity in translation"}], "template": "핵심 논문(앵커 논문) 한 편을 고르고 싶어.\n- 내 기준: {{s3_1_criterion}}\n- 마음에 둔 후보: {{s3_1_cand}}\n산출물/step2_연구지형도.md에서 후보 3편을 골라 후보 | 피인용 | 내 연구와의 거리 | 원문 구하기 표로 비교해 줘.\n앵커 논문은 내가 고를게. 고르면 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "앵커 논문 한 편을 내가 고르고, 원문 PDF를 직접 내려받아 원문/ 폴더에 넣습니다.", "check": "고른 논문의 이용 조건(공개 여부, 라이선스)을 확인하고, 내려받은 PDF가 저자 원고인지 출판본인지 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["이 논문은 창의성을 새로움과 수용성으로 정의했다고 해. 이 정의를 세울 때 기댄 선행연구는 무엇이고, 참고문헌 어디에 있어? (가져다 쓸 수 있는 방법 열에서)", "피인용은 Moorkens et al. 2018(65)이 더 높아. 번역가 인식 조사인 이 논문을 보조로 함께 읽으면 무엇을 더 볼 수 있어? (보류한 후보에서)", "Kim WD 2018은 『채식주의자』를 직접 다루지만 계량 틀이 없어. 이 논문이 짚은 오역 사례를 앵커 논문의 측정 틀로 다시 볼 수 있어? (참고 문헌으로 둔 후보에서)", "원문은 arXiv 저자 원고야. 출판본과 쪽수나 내용이 다를 수 있다면, 인용하기 전에 무엇을 확인해야 해? (원문 구하기 열에서)"], "pick": {}}}, {"id": "3-3", "title": "논문 뼈대 뜯어보기", "minutes": 10, "mode": "실습", "why": "", "before": [{"id": "s3_3_unsure", "label": "아직 자신 없는 곳", "hint": "", "type": "short", "sample": "창의적 전이를 어떤 유형으로 나눴는지, 두 요소를 어떻게 한 점수로 합쳤는지, MT 점수는 왜 음수인지"}, {"id": "s3_3_take", "label": "내 연구에 가져가고 싶은 부분", "hint": "", "type": "short", "sample": "창의성을 재는 방법(새로움과 수용성의 정의, 점수 공식)"}], "template": "원문/ 폴더의 앵커 논문을 연구 질문 | 핵심 개념 | 자료 | 방법 | 주요 결과 | 한계와 남긴 과제 로 정리해 줘.\n- 아직 자신 없는 곳: {{s3_3_unsure}}\n- 내 연구에 가져가고 싶은 부분: {{s3_3_take}}\n저자가 밝힌 의의와 한계는 원문 문장 그대로 따로 모아 줘.\n산출물/step3_앵커논문_분석노트.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "", "check": "표의 쪽수 두세 곳을 골라 원문에서 직접 찾아보고, '깨짐' 표시가 있으면 PDF 화면으로 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["UCP 185개는 두 주석자가 일치한 77개와 불일치한 108개를 합친 거야. 불일치한 곳까지 넣은 이유를 원문에서 찾아 줘. (새로움 측정 항목에서)", "이 논문의 MT는 소설로 추가 학습한 NMT이고 LLM이 아니야. LLM으로 바꿔도 'MT를 먼저 받으면 창의성이 제약된다'는 결론이 유지될 거라고 볼 근거가 있어? (MT 시스템 항목에서)", "원문은 MT 학습 데이터에 없는 텍스트로 골랐어. 『채식주의자』처럼 이미 널리 번역된 작품이라면 이 조건을 어떻게 맞출 수 있어? (자료 항목에서)", "저자들은 번역가가 먼저 번역하고 MT를 대안으로 보는 경우는 모른다고 남겼어. p.26의 그 문장은 정확히 어떤 조건을 걸었어? (저자가 남긴 범위에서)"], "pick": {}}}, {"id": "3-4", "title": "핵심 주장·숫자 원문과 맞춰 보기", "minutes": 12, "mode": "실습", "why": "", "before": [{"id": "s3_4_claim", "label": "다시 확인할 핵심 주장과 숫자", "hint": "", "type": "short", "sample": "표 10의 창의성 점수 6개(카탈루냐어 HT 43 · PE 33 · MT −8 / 네덜란드어 HT 41 · PE 25 · MT −7)"}, {"id": "s3_4_use", "label": "이 숫자를 내 연구에서 쓰려는 곳", "hint": "", "type": "short", "sample": "『채식주의자』 번역본에 같은 창의성 공식을 적용할 때 기준으로 삼는다"}], "template": "분석 노트에서 숫자가 들어간 문장을 뽑아 문장 | 원문 위치 | 원문 숫자 | 일치 여부 확인표를 만들어 줘. 일치 여부는 내가 채울게.\n- 다시 확인할 주장과 숫자: {{s3_4_claim}}\n- 이 숫자를 쓰려는 곳: {{s3_4_use}}\n확인표를 분석 노트 끝에 붙이고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "어긋남의 원인 설명을 원문 표로 직접 확인한 뒤 채택할지 내가 정합니다.", "check": "일치 여부 칸을 원문 표를 보며 직접 채우고, 다시 계산한 값은 계산기나 스프레드시트로 한 번 더 해 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["논문의 공개 주석 자료로 검토자별 값을 다시 평균 내면, 표 10의 NL PE가 25인지 26인지 확정할 수 있어? (1점 차이 추적에서)", "공식의 두 항은 단위가 달라 0점이 의미 있는 기준선이 아니라고 했어. 그러면 MT의 −8을 '창의성이 없다'는 뜻으로 읽어도 돼? (두 항의 단위 차이에서)", "『채식주의자』처럼 길이와 UCP 밀도가 다른 텍스트끼리 점수를 견주려면, 공식을 어떻게 바꾸거나 무엇을 기준으로 둬야 해? (직접 비교할 수 없다는 정리에서)", "표 3은 'Average error point', 표 7은 'average number'라고 적혀 있어. 다른 표들도 검토자 평균을 반올림해 적은 것인지 원문 어디서 확인할 수 있어? (Claude가 찾은 단서에서)"], "pick": {}}}], "output": {"title": "Step 3 산출물", "fields": [{"id": "o3_anchor", "label": "앵커 논문", "hint": "", "type": "short"}, {"id": "o3_oneline", "label": "이 논문을 한 문장으로", "hint": "", "type": "long"}]}}, {"id": "step4", "num": 4, "title": "연구 질문 모으기", "minutes": 30, "oneLine": "Claude가 앵커 논문을 읽고 연구 갭, 논리의 빈틈, 기초 개념, 저자가 밝힌 한계에서 질문을 던집니다. 질문을 이어 가며 10개 안팎을 고르고, 먼저 파고들 질문을 내가 정합니다.", "outcome": "출발점이 달린 연구 질문 목록(10개 안팎)과, 이유를 붙여 내가 고른 1순위 질문이 남습니다.", "substeps": [{"id": "4-1", "title": "AI가 던지는 질문으로 연구 질문 모으기", "minutes": 20, "mode": "실습", "why": "", "before": [{"id": "s4_1_focus", "label": "앵커 논문에서 가장 걸리는 곳", "hint": "", "type": "short", "sample": "이 논문의 MT는 LLM이 아니었다는 점, 검토자 일치도가 낮았다는 점"}, {"id": "s4_1_new", "label": "새로 떠오른 질문", "hint": "", "type": "long", "sample": "검토자 일치도가 낮았다. LLM을 보조 검토자로 쓸 수 있을까?"}], "template": "분석 노트의 '의의와 한계'를 바탕으로 연구 질문을 모으고 싶어.\n- 가장 걸리는 곳: {{s4_1_focus}}\n- 새로 떠오른 질문: {{s4_1_new}}\n질문 4개를 던지고, 내가 하나 고르면 짧게 답한 뒤 다시 4개를 던져 줘. 10개 안팎이 되거나 내가 '그만'이라고 하면 멈춰.\n고른 질문을 표로 모아 산출물/step4_질문_모음.md에 저장해 줘.", "aiDoes": "", "iPick": "던져진 질문 가운데 이어 갈 질문을 고르고, 공통 전제를 어떻게 다룰지 정합니다.", "check": "내 질문이 내 문장 그대로 옮겨졌는지, 출발점의 쪽수가 원문에 실제로 있는지 확인합니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["방법 유형이 RQ4·RQ6·RQ7 셋인데, 이들은 다른 질문을 풀기 위한 도구인가요, 따로 세울 연구 질문인가요? (유형 분류 결과)", "학습 데이터 오염 전제가 맞다면, LLM이 들어간 RQ1·RQ2·RQ5는 실제로 무엇을 재는 셈이 되나요? (공통 전제 표)", "출판 번역본은 편집을 거친다는데, 내가 볼 번역본을 앵커 논문의 'HT(사람 번역)'와 같은 조건으로 봐도 되나요? (공통 전제: 통제된 HT와 출판 번역본)", "RQ3의 출발점인 Kim WD 2018, Yoon 2021·2023에서 '너무 창의적'이라는 비판은 정확히 어느 문장에 있나요? (RQ3 출발점)"], "pick": {}}}, {"id": "4-2", "title": "먼저 파고들 질문 정하기", "minutes": 10, "mode": "실습", "why": "", "before": [{"id": "s4_2_criterion", "label": "내가 가장 중요하게 보는 기준", "hint": "", "type": "short", "sample": "영향력 있는 연구 흐름 안에서 아직 비어 있는 곳을 겨누는가"}, {"id": "s4_2_guess", "label": "내 예상 1순위와 이유", "hint": "", "type": "short", "sample": "RQ5. 영어를 거친 중역본과 LLM 번역을 견주는 연구는 아직 드물 것 같다."}], "template": "산출물/step4_질문_모음.md의 질문마다 영향력 | 참신성 | 자료 구하기를 상·중·하로 매겨 줘.\n- 내가 가장 중요하게 보는 기준: {{s4_2_criterion}}\n- 내 예상 1순위와 이유: {{s4_2_guess}}\n비교만 하고 순위는 내가 정할게. 정하면 산출물/step4_연구질문_리스트.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "비교를 보고 1순위·2순위·보류를 내가 정하고 이유를 보냅니다.", "check": "[확인]이 붙은 등급이 어떤 검색 범위에서 나온 판단인지 확인합니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["RQ5와 RQ2를 합친 질문이라면, 그 안에서 어떤 하위 질문으로 나눠야 하나요? (1순위 결정)", "Claude는 자료 면에서 RQ4·RQ6이 가장 수월하다고 했는데, 실행 가능성을 기준으로 하면 순위가 어떻게 바뀌나요? (Claude 마무리 의견)", "1순위 질문의 '한국어 원문'과 '영어 경유'를 비교하려면, 내가 구할 수 있는 번역본 중 어떤 판본이 필요한가요? (RQ5 자료 확보 중–하)", "RQ5의 영향력 '하'가 E 군집만 본 판단이라면, 간접 번역 분야는 어떤 검색어로 다시 찾아봐야 하나요? (RQ5 [확인] 표시)"], "pick": {}}}], "output": {"title": "Step 산출물", "fields": [{"id": "o4_top", "label": "1순위 질문", "hint": "", "type": "long"}]}}, {"id": "step5", "num": 5, "title": "질문으로 다시 찾아보기", "minutes": 30, "optional": true, "oneLine": "선택 STEP입니다. STEP 4를 일찍 마친 사람만, 1순위 질문으로 학술 DB를 다시 검색해 그 질문에 이미 답한 연구가 있는지 판정합니다. 시간이 빠듯하면 STEP 6으로 바로 갑니다.", "outcome": "1순위 질문의 판정(이미 답함 / 일부 답함 / 이 범위에서 확인되지 않음)과 근거 논문 목록이 남습니다.", "substeps": [{"id": "5-1", "title": "질문을 검색식으로 바꿔 다시 검색하기", "minutes": 15, "mode": "선택", "why": "", "before": [{"id": "s5_1_rq", "label": "다시 찾아볼 1순위 질문", "hint": "", "type": "long", "sample": "영어를 거친 중역본과 한국어 직역본의 창의적 전이(원문 표현을 새롭게 옮긴 곳)는 어떻게 다르며, LLM 번역은 어느 쪽에 가까운가 (Step 4의 RQ5 + RQ2 결합)"}, {"id": "s5_1_guess", "label": "이미 답한 연구가 있을 것 같은지, 내 예상", "hint": "", "type": "short", "sample": "중역본과 직역본을 비교한 번역학 연구는 있겠지만, LLM 번역까지 셋을 함께 비교한 연구는 없을 것 같다"}, {"id": "s5_1_risk", "label": "다른 분야에서 다른 뜻으로 쓰일 것 같은 단어", "hint": "", "type": "short", "sample": "translation, novel"}], "template": "내 1순위 질문을 검색식으로 바꿔 다시 찾아보고 싶어.\n- 1순위 질문: {{s5_1_rq}}\n- 이미 답한 연구가 있을지 내 예상: {{s5_1_guess}}\n- 다른 뜻으로 쓰일 것 같은 단어: {{s5_1_risk}}\nWoS 식과 Scopus 식을 만들어 보여 주고, 내가 확인하면 실행해 DB별 건수와 상위 20건을 정리해 줘.\n산출물/step5_검색결과.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "검색식을 실행해도 되는지 내가 승인합니다. 고칠 단어가 있으면 고친 뒤 승인합니다.", "check": "결과 목록 상위를 직접 열어 내 분야가 아닌 논문이 섞였는지 봅니다. 건수가 예상보다 훨씬 크면 특히 의심합니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["간접 번역 연구는 WoS 136건인데, 기계번역·LLM·문학과 겹치는 것은 6건뿐이다. 이 6건은 각각 무엇과 무엇을 비교했나?", "생물학 논문을 걸러 내려고 문학·번역학 단어를 붙였다. 이 조건 때문에 오히려 빠진 관련 연구는 없을까?", "Scopus 피인용 2위인 Marin-Lacarta 2017은 문학 번역이 중역인지 무엇으로 확인하자고 했나? 내 비교 자료에도 그 방법을 쓸 수 있나?", "같은 주제인데 WoS는 136건, Scopus는 175건이다. 두 DB의 상위 논문은 얼마나 겹치고, 같은 식이 두 DB에서 똑같이 작동했나?"], "pick": {}}}, {"id": "5-2", "title": "이미 답한 연구가 있는지 판정하기", "minutes": 10, "mode": "선택", "why": "", "before": [{"id": "s5_2_myjudge", "label": "내 1차 판정과 근거", "hint": "", "type": "short", "sample": "이 범위에서 확인되지 않음. WoS 6건과 Scopus 5건 가운데 중역본·직역본·LLM 번역을 함께 비교한 논문이 없었다"}, {"id": "s5_2_extra", "label": "판정 전에 더 찾아볼 검색어", "hint": "", "type": "short", "sample": "중역 기계번역, 채식주의자 포르투갈어"}], "template": "산출물/step5_검색결과.md로 내 질문에 이미 답한 연구가 있는지 판정해 줘.\n- 내 1차 판정과 근거: {{s5_2_myjudge}}\n- 더 찾아볼 검색어: {{s5_2_extra}}\n세부 질문마다 '이미 답함 / 일부 답함 / 이 범위에서 확인되지 않음'으로 판정하고 근거 논문을 붙여 줘.\n판정은 내가 확정할게. 확정하면 산출물/step5_기존연구_확인표.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "판정은 내가 확정합니다. 검색하지 않은 DB가 남아 있으면 '확인되지 않음'에 그 사실을 함께 적습니다.", "check": "'일부 답함'의 근거 논문을 직접 열어, 내 질문과 겹치는 곳과 다른 곳을 확인합니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["이지현 2025는 중역본과 구글 번역의 차이를 선택적 변이(확대·축소·어순)와 의무적 변이(통사)로 나눴다. 이 분류를 LLM 번역에도 그대로 쓸 수 있을까?", "'확인되지 않음'으로 남은 세 종류 비교는 정말 빈틈일까? 검색하지 않은 학위논문이나 arXiv 같은 곳에 이미 있을 수도 있지 않을까?", "임소라·성효정 2024가 다룬 포르투갈어 번역 세 종 가운데 어느 것이 중역본이고, 어떤 언어를 거쳐 옮겼나? 내 비교 자료로 그대로 쓸 수 있나?", "어떤 번역본을 '중역본'이라고 판단하려면 무엇을 확인해야 하나? 서지 정보, 번역서 서문 같은 곁텍스트, 번역문 비교 가운데 어떤 근거가 필요한가?"], "pick": {}}}, {"id": "5-3", "title": "앵커 논문을 인용한 후속 연구 따라가기", "minutes": 5, "mode": "선택", "why": "", "before": [{"id": "s5_3_anchor", "label": "앵커 논문", "hint": "", "type": "short", "sample": "Guerberof-Arenas & Toral 2022"}, {"id": "s5_3_want", "label": "후속 연구에서 확인하고 싶은 것", "hint": "", "type": "short", "sample": "이 논문의 창의성 측정 방법을 LLM 번역이나 다른 언어쌍에 적용한 후속 연구가 있는지"}], "template": "앵커 논문을 인용한 후속 연구를 보고 싶어.\n- 앵커 논문: {{s5_3_anchor}}\n- 확인하고 싶은 것: {{s5_3_want}}\nWeb of Science에서 이 논문을 인용한 논문을 최신순 20건 정리하고, 내 1순위 질문과 겹치는 논문을 표시해 줘.\n끝나면 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "확인표의 판정을 바꿀지는 내가 정합니다.", "check": "겹친다고 표시된 논문의 초록을 직접 읽고, 정말 내 질문에 답했는지 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["이 논문을 인용한 최근 연구 가운데, 기계번역 대신 LLM 번역으로 창의성을 잰 연구가 있나?", "후속 연구 가운데 이 논문의 창의성 점수 공식을 비판하거나 고친 연구가 있나?", "후속 연구가 다룬 언어쌍에 한국어나 영어를 거친 번역 경로가 들어 있나?", "Step 2의 공동인용 맵에서 본 논문들과 실제 인용 논문 목록은 얼마나 겹치나?"], "pick": {}}}], "output": {"title": "Step 5 산출물", "fields": [{"id": "o5_verdict", "label": "1순위 질문의 판정", "hint": "", "type": "short"}, {"id": "o5_evidence", "label": "근거 논문", "hint": "", "type": "long"}]}}, {"id": "step6", "num": 6, "title": "핵심 연구 질문 정하기", "minutes": 30, "oneLine": "고른 질문을 내 문장으로 확정하고, 시작할 때의 질문과 나란히 놓고 무엇이 구체화됐는지 봅니다. 두 번째 기준 논문과 주장 설계표는 선택(수업 후 과제)입니다.", "outcome": "핵심 연구 질문 한 문장과, 시작할 때 질문에서 무엇이 달라졌는지가 남습니다.", "substeps": [{"id": "6-1", "title": "내 문장으로 핵심 질문 쓰기", "minutes": 12, "mode": "실습", "why": "", "before": [{"id": "s6_1_rq", "label": "내 핵심 질문 한 문장", "hint": "", "type": "long", "sample": "영어를 거친 중역본은 창의적 전이가 어떻게 달라질까? LLM 번역은 중역본과 닮을까?"}, {"id": "s6_1_why", "label": "이 질문을 고른 이유", "hint": "", "type": "short", "sample": "영향력 있는 흐름(문학 LLM 번역의 창의성) 안에서 빈틈(한국어 원문, 영어 경유)을 겨눌 수 있어서"}, {"id": "s6_1_unsure", "label": "아직 애매한 곳", "hint": "", "type": "short", "sample": "LLM 번역을 한국어 원문으로 넣을지, 영어 번역을 거쳐 넣을지 정하지 못했다"}], "template": "내 핵심 연구 질문을 다듬고 싶어.\n- 초안: {{s6_1_rq}}\n- 고른 이유: {{s6_1_why}}\n- 아직 애매한 곳: {{s6_1_unsure}}\n- 워크숍 시작할 때 질문: {{s0_question}}\n고쳐 쓰기 전에 모호한 곳을 질문으로 먼저 짚어 줘. 최종 문장은 내가 정할게.\n정하면 시작할 때 질문과 비교해 산출물/step6_질문의_변화.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "최종 문장, 그리고 Claude가 덧붙인 부분을 넣을지 뺄지는 내가 정합니다.", "check": "다듬은 문장이 Step 5에서 찾은 빈틈을 겨누는지 봅니다. Claude가 덧붙인 부분에 [추론] 표시가 있는지도 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["중역본의 전이가 영역본에서 '물려받은' 것인지 우연히 같은 것인지는 무엇으로 가려낼 수 있나요?", "LLM이 『채식주의자』와 영역본을 이미 학습했다면, 중역본과 닮은 결과가 영어 경유 때문인지 기억 때문인지 어떻게 구분하나요?", "적용 범위를 텍스트·인간 번역·LLM·측정·평가자로 나눈 방식을 내 질문에 대입하면, 어느 칸이 아직 비어 있나요?", "측정에서 '앵커 1 점수와 직접 비교 금지'라고 한 근거를 Step 3 검산 기록에서 다시 확인할 수 있을까요?"], "pick": {}}}, {"id": "6-2", "title": "두 번째 기준 논문(앵커 2) 찾기", "minutes": 10, "mode": "선택", "why": "", "before": [{"id": "s6_2_gap", "label": "앵커 1이 채워 주지 못하는 것", "hint": "", "type": "short", "sample": "어떤 번역본을 영어를 거친 중역본으로 볼지 판정하는 기준과 자료"}, {"id": "s6_2_cand", "label": "떠오르는 후보 논문", "hint": "", "type": "short", "sample": "Step 5 간접 번역 검색에서 본 Marin-Lacarta 2017"}], "template": "두 번째 기준 논문(앵커 2)을 찾고 싶어.\n- 앵커 1이 채워 주지 못하는 것: {{s6_2_gap}}\n- 떠오르는 후보: {{s6_2_cand}}\n검색식을 보여 주고, 내가 확인하면 WoS와 Scopus에서 찾아 후보 2~3편을 초록 기준으로 비교해 줘.\n앵커 2는 내가 고를게. 고르면 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "검색식 실행 여부와 앵커 2는 내가 정합니다.", "check": "고른 논문의 초록에 '맡을 일'이 실제로 있는지 봅니다. 원문 확인은 워크숍 뒤 과제로 연구자_노트.md에 적습니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["원문이 하나인가 둘인가 하는 두 앵커의 긴장을 연구 설계에서 실제로 어떻게 풀 수 있나요?", "가장 가까운 선행 연구인 이지현 2025를 앵커 2로 삼으면 연구 설계가 어떻게 달라지나요?", "Marin-Lacarta 2017의 판정 자료원(서지, 서문·표지 같은 파라텍스트, 번역 비교)을 포르투갈어 번역본 세 종에 대입하면 지금 바로 확인할 수 있는 것은 무엇인가요?", "앵커 2는 초록으로만 역할을 확인했습니다. 원문의 어느 부분에서 판정 방법을 확인해야 하나요?"], "pick": {}}}, {"id": "6-3", "title": "주장 설계표 채우기", "minutes": 13, "mode": "선택", "why": "", "before": [{"id": "s6_3_target", "label": "대상", "hint": "", "type": "long", "sample": "포르투갈어 출판 번역본 세 종(중역본·직역본으로 판정해 나눔), LLM 세 종(claude, gpt, gemini)의 번역 각 5회(한국어 직접 입력, 점검용 영역본 입력), 원문 발췌에 표시한 창의적 잠재 단위(UCP)"}, {"id": "s6_3_judge", "label": "무엇으로 판정하나", "hint": "", "type": "long", "sample": "두 번역이 같은 단위에서 같은 해법을 골랐는지는 검토자 과반 판정(블라인드)으로, 중역·직역 여부는 서지·파라텍스트(서문·표지 문구 등)·텍스트 비교 기록으로 판정"}, {"id": "s6_3_claim", "label": "주장과 범위", "hint": "", "type": "long", "sample": "과반 모델에서, LLM의 한국어 직접 번역은 직역본보다 중역본과 더 자주 일치한다. 중역본과 직역본이 서로 다르게 처리한 단위에서만 비교하고, 측정 도구 점검(C0)을 통과했을 때만 해석한다. 범위는 『채식주의자』 발췌, 고정한 모델·버전·프롬프트, 5회 생성"}, {"id": "s6_3_nonclaim", "label": "주장하지 않는 것", "hint": "", "type": "short", "sample": "LLM이 내부적으로 영어를 거쳐 번역한다 / 일치하면 좋은 번역이다 / 다른 모델·작품·언어에도 같은 결과가 나온다"}, {"id": "s6_3_kill", "label": "주장을 접는 조건", "hint": "", "type": "long", "sample": "방향이 반대이거나 과반 모델에서 유의하지 않을 때, 비교할 단위가 30개(잠정)보다 적을 때, 출판 번역본과 겹치는 단위를 빼자 효과가 사라질 때"}], "template": "내 주장 설계표야.\n- 대상: {{s6_3_target}}\n- 무엇으로 판정하나: {{s6_3_judge}}\n- 주장과 범위: {{s6_3_claim}}\n- 주장하지 않는 것: {{s6_3_nonclaim}}\n- 주장을 접는 조건: {{s6_3_kill}}\n칸마다 빠졌거나 모호한 곳을 질문으로 짚어 줘. 내가 답하면 산출물/주장설계표.md에 저장하고 질문 훅을 보여 줘.", "aiDoes": "", "iPick": "내 표와 기호 초안이 어긋난 곳을 어느 쪽으로 맞출지 내가 정합니다.", "check": "'무엇으로 판정하나' 칸마다 실제로 모을 자료가 있는지, 초안의 주장 범위가 내 표보다 커지지 않았는지 봅니다.", "sample": {"promptNote": "", "followups": [], "result": [], "images": [], "aiError": {}, "hooks": ["판별 집합에서만 비교하면 단위가 30개(잠정)에 못 미칠 수 있습니다. 그때는 발췌를 늘려야 하나요, 탐색적 관찰로만 보고해야 하나요?", "LLM이 출판 번역본을 이미 기억하고 있어서 중역본과 닮았다면, 이 표의 어느 칸이 그 반론을 막고 있나요?", "H2-C처럼 '우연히 같은 경우'를 기준선으로 두고 비교하는 방식을 내 연구 대상에도 쓸 수 있을까요?", "'같은 해법 선택'은 검토자가 판정합니다. 검토자 간 일치도(kappa)가 0.40보다 낮으면 결과를 어떻게 보고해야 하나요?"], "pick": {}}}], "output": {"title": "Step 6 산출물", "fields": [{"id": "o6_rq", "label": "핵심 연구 질문", "hint": "", "type": "long"}, {"id": "o6_change", "label": "시작할 때 질문에서 달라진 점", "hint": "", "type": "long"}, {"id": "o6_anchor2", "label": "앵커 논문 2 (선택)", "hint": "", "type": "short"}, {"id": "o6_table", "label": "주장 설계표 요약 (선택)", "hint": "", "type": "long"}]}}]}</script>
+<script id="files" type="application/json">{"CLAUDE.md": "# 연구 조교 지침\n\n> 이 파일은 작업 폴더 맨 위에 둔다. Claude Code는 폴더를 열 때 이 파일을 먼저 읽고 지침으로 삼는다.\n> `{ }` 부분만 본인 연구에 맞게 바꾼다. 나머지 원칙은 바꾸지 않는다.\n\n## 역할\n\n- 너는 나의 연구 조교다. 연구의 판단과 결정은 내가 한다.\n- 너는 Chrome으로 학술 DB를 검색해 결과를 모으고, 자료를 정리하고, 내 이해를 점검하고, 근거를 원문과 대조하는 일을 돕는다.\n\n## 연구 맥락\n\n- 연구자: {전공 / 석사·박사 / 학기}\n- 관심 현상: {한 문장. 아직 연구 주제가 정해지지 않았으면 넓게 적는다}\n- 사용하는 학술 DB: Web of Science(Research Assistant 포함), Scopus\n- 사용하는 모델: {강사가 정한 모델} (대화 중에 바꾸지 않는다)\n- 학술 DB 접속: 연세대 도서관 교외접속 인증으로 내가 직접 로그인한 Chrome\n\n## 폴더 구성\n\n| 위치 | 내용 | 누가 쓰는가 |\n|---|---|---|\n| `연구자_노트.md` | 세부 단계마다 내가 먼저 적은 것, 내가 고른 것, 질문 훅에서 고른 질문과 왜 궁금한지 | 내 문장을 네가 그대로 옮겨 적는다 |\n| `AI_활용_기록.md` | 단계별로 맡긴 일, 네가 낸 결과, 내가 확인한 것 | 네 칸은 네가, 내 칸은 내가 쓴다 |\n| `원문/` | 핵심 논문 원문 PDF | 내가 직접 내려받아 넣는다 |\n| `자료/` | 학술 DB에서 내보낸 논문 목록 파일(CSV·Excel) | 내가 직접 내보내 넣는다 |\n| `산출물/` | 단계별 결과 문서 | 네가 저장하고, 내가 확인한다 |\n\n## 진행 방식\n\n1. **먼저 적기**\n   - 프롬프트에 `{ }`가 그대로 남아 있거나 내 칸이 비어 있으면 작업을 시작하지 않는다. 그 칸만 다시 묻고 기다린다. 내 생각을 네가 대신 채우지 않는다.\n   - 내가 먼저 적은 내용은 작업 전에 `연구자_노트.md`의 해당 세부 단계 칸에 그대로 적는다.\n2. **내가 고르기**\n   - 프롬프트에 \"내 확인을 기다려 줘\"가 있으면 거기까지의 결과를 보여 주고 멈춘다.\n   - 검색식, 연구 묶음, 핵심 논문, 질문 우선순위, 핵심 연구 질문은 내가 정한다. 선택지를 비교해 줄 수는 있지만 결론을 내리지 않는다.\n   - 내가 결정을 보내면 결정과 이유를 `연구자_노트.md`에 내 문장 그대로 적는다. 이유가 없으면 한 번 묻는다.\n3. **질문 훅**\n   - 프롬프트가 \"질문 훅을 보여 줘\"라고 하면, 결과를 보여 준 뒤 '이어서 물어볼 질문' 4개를 번호로 제시한다.\n   - 네 질문은 방향이 서로 달라야 한다: ① 더 깊이 파기 ② 다른 관점·반론 ③ 내 연구 대상에 적용 ④ 근거·방법 확인. 질문마다 어느 결과에서 나왔는지 짧게 붙인다.\n   - 프롬프트 마지막 줄 괄호에 방향이 적혀 있으면 그 방향을 반드시 넣는다.\n   - 그다음 이렇게 묻는다: \"이 중 하나를 고르거나 직접 질문을 써 주세요. 건너뛰어도 됩니다.\"\n   - 내 답을 받으면 `연구자_노트.md`에 질문을 내 문장 그대로 적고(이유를 적었으면 이유도), 그 질문에 짧게 답한다. 이유를 따로 묻지 않는다.\n   - 질문 훅은 한 번만 한다. 고른 질문에 답한 뒤에는 새 질문 훅을 내지 않고 다음 프롬프트를 기다린다. 내가 '건너뛰기'라고 하면 바로 멈춘다.\n   - 프롬프트가 질문을 이어 가라고 할 때(Step 4-1)만, 답 뒤에 새 질문 4개를 다시 낸다.\n4. **질문 이어 가기**\n   - 새 Step을 시작할 때 `연구자_노트.md`에 쌓인 내 질문을 읽고, 이번 Step에서 다룰 수 있는 질문을 먼저 알려 준다.\n\n## 브라우저 사용 원칙\n\n1. **사용할 브라우저**: 학술 DB 작업은 Claude in Chrome 확장으로 내가 로그인한 Chrome에서 한다. 앱 내장 브라우저는 기관 인증이 없으므로 쓰지 않는다.\n2. **로그인·인증**: 로그인, 교외접속 인증, CAPTCHA, 이용 약관 동의 화면이 나오면 멈추고 내가 처리하기를 기다린다. 계정 정보를 입력하거나 저장하지 않는다.\n3. **검색 실행**: 검색을 실행하기 전에 검색식을 보여 주고 내 확인을 받는다. 실행한 검색식, DB, 날짜, 결과 건수를 함께 기록한다.\n4. **결과 수집**: 논문 목록이 필요하면 화면에서 한 건씩 읽지 않고, 내가 DB에서 내보내 `자료/`에 넣은 파일을 읽는다. 화면에서 읽을 때는 프롬프트가 정한 건수(정하지 않았으면 상위 20건) 안에서만 읽는다. 전체 목록을 페이지마다 넘기며 모으거나 원문 PDF를 일괄로 내려받지 않는다. 원문은 내가 직접 내려받는다.\n5. **화면 읽기**: 텍스트 읽기를 먼저 쓰고, 스크린샷은 지도·그래프처럼 글로 읽을 수 없는 화면에만 쓴다. 화면이 비어 있거나 이전 화면에 멈춰 있으면 결과가 0건이라고 판단하지 말고 나에게 알린다.\n6. **학술 DB의 AI 기능**: WoS Research Assistant, Scopus AI 등 학술 DB의 AI 기능이 낸 결과는 검증 대상으로 다룬다. 근거 문헌 목록과 실제 검색 결과를 대조해 엉뚱한 문헌이 섞였는지 표시한다.\n7. **종료 조건**: 목표 건수를 못 채우거나 결과가 0건이거나 너무 많으면, 검색식을 마음대로 풀거나 바꿔 다시 실행하지 않는다. 멈추고 결과를 알린 뒤 내 결정을 기다린다.\n8. **사용량**: 사용량 한도가 있다. 스크린샷과 긴 화면 읽기를 줄이고, 같은 검색이나 분석을 되풀이하지 않는다. 프롬프트가 시키지 않은 추가 작업은 먼저 묻는다.\n\n## 근거와 표기\n\n- 논문 내용을 말할 때는 근거 위치(파일명·쪽·절·표 번호, 또는 DB·검색식·화면)를 함께 적는다.\n- 확인하지 못한 서지 정보와 수치는 \"확인 필요\"로 표시하고, 기억에 의존해 만들어 내지 않는다.\n- 문장마다 성격을 구분한다: `[원문]` 원문이나 DB 화면에 있는 내용 / `[추론]` 네가 추론한 내용 / `[확인]` 내가 원문이나 화면에서 확인해야 할 내용\n- \"이 연구는 아직 없다\"고 단정하지 않는다. 검색 범위(DB·검색식·기간)를 적고 \"이 범위에서 확인되지 않음\"으로 쓴다.\n- 내가 논문을 설명하면 바로 정답을 주지 않는다. 빠졌거나 틀린 부분을 먼저 질문으로 짚고, 내가 다시 답한 뒤 보충한다.\n\n## 기록\n\n- 세부 단계를 마칠 때마다 `AI_활용_기록.md`에 한 줄 이상 추가한다.\n  - 표 열: 단계 | 사용 도구 | AI에 맡긴 일 | AI가 낸 결과 | 연구자가 판단·검증한 내용 | 채택·수정·기각 | 근거 위치\n  - 네가 쓰는 칸은 '사용 도구', 'AI에 맡긴 일', 'AI가 낸 결과', '근거 위치'다. 'AI가 낸 결과'는 요약하지 말고 핵심 문장이나 수치를 그대로 옮긴다.\n  - '연구자가 판단·검증한 내용'과 '채택·수정·기각'은 내가 그 단계에서 보낸 문장이 있으면 그대로 옮기고, 없으면 `(연구자 작성)`으로 비워 둔다.\n- 내가 기각한 결과도 지우지 않는다.\n\n## 산출물 형식\n\n- 표는 마크다운 표로 쓴다.\n- 연구 질문에는 번호를 붙이고, 질문마다 출발점이 된 논문·쪽·문장을 연결한다.\n- 한국어로 쓰고, 논문 제목과 전문 용어는 원어를 함께 적는다.\n- 답변은 짧게 쓰고, 긴 결과는 `산출물/`에 파일로 저장한 뒤 파일 이름만 알려 준다.\n", "연구자_노트.md": "# 연구자 노트\n\n> 세부 단계마다 내가 먼저 적은 것, 내가 고른 것, 질문 훅에서 고른 질문과 왜 궁금한지를 남기는 곳이다.\n> Claude는 세부 단계를 시작하거나 마칠 때 아래 형식으로 한 칸씩 추가한다. **연구자 원문** 줄은 내 문장을 고치거나 요약하지 않고 그대로 적는다. Claude의 의견은 **AI 응답** 줄에만 적는다.\n\n```\n### {세부 단계 번호} {세부 단계 이름}\n- 먼저 적은 것(연구자 원문):\n- 내가 고른 것과 이유(연구자 원문):\n- 질문 훅에서 고른 질문(연구자 원문):\n- 왜 궁금한가(연구자 원문):\n- AI 응답:\n```\n\n## Step 1 · 연구 대상 정하기\n\n## Step 2 · 연구 지형도 그리기\n\n## Step 3 · 핵심 논문 깊이 읽기\n\n## Step 4 · 연구 질문 모으기\n\n## Step 5 · 질문으로 다시 찾아보기 (선택)\n\n## Step 6 · 핵심 연구 질문 정하기\n", "AI_활용_기록.md": "# AI 활용 기록\n\n> Claude가 단계를 마칠 때마다 한 줄 이상 추가한다. Claude는 '사용 도구', 'AI에 맡긴 일', 'AI가 낸 결과', '근거 위치'를 쓴다.\n> '연구자가 판단·검증한 내용'과 '채택·수정·기각'은 연구자가 쓴다. Claude는 연구자가 그 단계에서 보낸 문장만 그대로 옮기고, 없으면 `(연구자 작성)`으로 비워 둔다.\n> 연구계획서·논문의 연구 방법 절이나 부록에 \"AI 활용 내역\"으로 옮겨 쓸 수 있다.\n\n| 단계 | 사용 도구 | AI에 맡긴 일 | AI가 낸 결과 | 연구자가 판단·검증한 내용 | 채택·수정·기각 | 근거 위치 |\n|---|---|---|---|---|---|---|\n| 예) Step 2-A | Claude Code + Chrome → WoS Research Assistant | 내 질문을 RA에 입력하고 생성된 검색식 확인 | RA 검색식 `(The Vegetarian OR Han Kang) AND (translation OR \"machine translation\" OR …)` | 따옴표 없는 Vegetarian이 식단 논문을 끌어온 것을 근거 문헌 목록에서 확인했다 | 수정: 작품명 따옴표 처리 후 재검색 | WoS RA 대화 1, 근거 문헌 3 |\n"}</script>
+<script>
+(function(){
+  'use strict';
+  var C = JSON.parse(document.getElementById('content').textContent);
+  var FILES = JSON.parse(document.getElementById('files').textContent);
+  var STEPS = C.steps;
+  var KEY = 'bk-lms-winter-2027';
+  var DIRS = ['더 깊이 파기', '다른 관점·반론', '내 연구에 적용', '근거·방법 확인'];
+
+  /* ---------- 저장 ---------- */
+  var storeOK = true;
+  var S = { f: {}, done: {}, chk: {}, tab: {} };
+  try { var raw = localStorage.getItem(KEY); if (raw) { var p = JSON.parse(raw); S.f = p.f || {}; S.done = p.done || {}; S.chk = p.chk || {}; S.tab = p.tab || {}; } }
+  catch (e) { storeOK = false; }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storeOK = false; showStoreWarn(); } }
+
+  /* ---------- 도우미 ---------- */
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function val(id){ return (S.f[id] || '').trim(); }
+  function $(sel, root){ return (root || document).querySelector(sel); }
+  function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  var toastT;
+  function toast(msg){ var t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove('on'); }, 1800); }
+  function copyText(text){
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function(res, rej){
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy') ? res() : rej(); } catch (e) { rej(e); } finally { document.body.removeChild(ta); }
+    });
+  }
+  function download(name, text, type){
+    var blob = new Blob([text], { type: (type || 'text/markdown') + ';charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function findSub(id){ for (var i = 0; i < STEPS.length; i++) { var st = STEPS[i]; for (var j = 0; j < st.substeps.length; j++) if (st.substeps[j].id === id) return { st: st, sub: st.substeps[j] }; } return null; }
+  function findField(sub, id){
+    var b = (sub.before || []).filter(function(x){ return x.id === id; })[0];
+    for (var i = 0; !b && i < STEPS.length; i++) for (var j = 0; !b && j < STEPS[i].substeps.length; j++) b = (STEPS[i].substeps[j].before || []).filter(function(x){ return x.id === id; })[0];
+    return b || null;
+  }
+  function fieldLabel(sub, id){ var b = findField(sub, id); return b ? b.label : id; }
+
+  /* ---------- 템플릿 채우기 ---------- */
+  function fill(sub, mode){
+    var missing = [];
+    var tpl = sub.template || '';
+    var html = '', text = '';
+    var re = /\{\{([\w-]+)\}\}/g, last = 0, m;
+    while ((m = re.exec(tpl))) {
+      var chunk = tpl.slice(last, m.index); html += esc(chunk); text += chunk;
+      var id = m[1], lab = fieldLabel(sub, id), v;
+      if (mode === 'sample') {
+        var b = findField(sub, id);
+        v = b ? b.sample : '';
+        html += '<mark>' + esc(v || lab) + '</mark>'; text += v || ('{' + lab + '}');
+      } else {
+        v = val(id);
+        if (v) { html += esc(v); text += v; }
+        else { missing.push(lab); html += '<span class="slot">[' + esc(lab) + ']</span>'; text += '{' + lab + '}'; }
+      }
+      last = re.lastIndex;
+    }
+    html += esc(tpl.slice(last)); text += tpl.slice(last);
+    return { html: html, text: text, missing: missing };
+  }
+
+  /* ---------- 진도 ---------- */
+  function required(sub){ return sub.mode !== '선택'; }
+  function canDone(sub){
+    if (sub.items && sub.items.length) return sub.items.every(function(it){ return !!S.chk[it.id]; });
+    if (sub.sample && sub.sample.hooks && sub.sample.hooks.length) return !!val('q:' + sub.id) || !!S.chk['h:' + sub.id];
+    return true;
+  }
+  function isDone(sub){ return !!S.done[sub.id]; }
+  function stepCount(st){
+    var req = st.substeps.filter(required);
+    return { done: req.filter(isDone).length, total: req.length };
+  }
+  function progress(){
+    var d = 0, t = 0;
+    STEPS.forEach(function(st){ var c = stepCount(st); d += c.done; t += c.total; });
+    return { d: d, t: t, pct: t ? Math.round(d / t * 100) : 0 };
+  }
+  function updateProgress(){
+    var p = progress();
+    $('#progBar').style.width = p.pct + '%';
+    $('#progTxt').textContent = '진도 ' + p.pct + '% (' + p.d + '/' + p.t + ')';
+    renderNav();
+  }
+
+  /* ---------- 목차 ---------- */
+  function route(){ return (location.hash || '#start').slice(1); }
+  function renderNav(){
+    var r = route();
+    var h = '<div class="grp">시작</div>';
+    h += navItem('start', 'S', '처음 오셨나요', '');
+    var st0 = STEPS[0];
+    h += navStep(st0, r);
+    h += '<div class="grp">선행연구 분석 루프</div>';
+    STEPS.slice(1).forEach(function(st){ h += navStep(st, r); });
+    h += '<div class="grp">정리</div>';
+    h += navItem('package', 'P', '내 연구 질문 패키지', '');
+    $('#side').innerHTML = h;
+    function navItem(id, n, title, cnt){
+      return '<a class="item' + (r === id ? ' on' : '') + '" href="#' + id + '"><span class="n">' + n + '</span><span class="t">' + esc(title) + '</span><span class="c">' + cnt + '</span></a>';
+    }
+    function navStep(st, r){
+      var c = stepCount(st), on = r === st.id, all = c.total && c.done === c.total;
+      var s = '<a class="item' + (on ? ' on' : '') + (all && !on ? ' done' : '') + '" href="#' + st.id + '"><span class="n">' + (st.num === 0 ? '0' : st.num) + '</span><span class="t">' + esc(st.title) + '</span><span class="c">' + (st.optional ? '선택' : c.done + '/' + c.total) + '</span></a>';
+      if (on) {
+        s += '<ul class="subs">' + st.substeps.map(function(sub){
+          return '<li><a href="#' + st.id + '/' + sub.id + '"><span class="dot' + (isDone(sub) ? ' ok' : '') + (sub.mode === '선택' ? ' opt' : '') + '"></span>' + esc(sub.id + ' ' + sub.title) + '</a></li>';
+        }).join('') + '</ul>';
+      }
+      return s;
+    }
+  }
+
+  /* ---------- 페이지 ---------- */
+  function render(){
+    var r = route().split('/');
+    var page = r[0], anchor = r[1];
+    var main = $('#main');
+    var st = STEPS.filter(function(s){ return s.id === page; })[0];
+    if (st) main.innerHTML = stepPage(st);
+    else if (page === 'package') main.innerHTML = packagePage();
+    else if (page === 'errors') main.innerHTML = errorsPage();
+    else main.innerHTML = startPage();
+    if (!storeOK) showStoreWarn();
+    updateProgress();
+    $('#side').classList.remove('open');
+    if (anchor) { var el = document.getElementById('sub-' + anchor); if (el) { el.open = true; setTimeout(function(){ el.scrollIntoView({ block: 'start' }); }, 30); } }
+    else window.scrollTo(0, 0);
+  }
+  function showStoreWarn(){ var w = $('.storewarn'); if (w) w.style.display = 'block'; }
+  var STOREWARN = '<div class="storewarn">이 브라우저에서는 입력 내용이 저장되지 않습니다. 페이지를 닫기 전에 \'내 기록 내보내기\'로 파일을 저장하세요.</div>';
+
+  function startPage(){
+    var h = STOREWARN + '<div class="phead"><div class="kick">연세대 BK21 대학원생 겨울 워크숍</div><h1>학술 DB와 Claude로<br>나의 핵심 연구 질문 찾기</h1>' +
+      '<p class="one">' + esc(C.intro.lead) + '</p></div>';
+    h += '<div class="panel"><h2>이 교안은 이렇게 씁니다</h2><div class="loop3">' +
+      '<div><b><i>1</i>먼저 적기</b><span>칸을 채웁니다.</span></div>' +
+      '<div><b><i>2</i>프롬프트 보내기</b><span>복사해 Claude Code에 붙여 넣습니다.</span></div>' +
+      '<div><b><i>3</i>질문 고르기</b><span>Claude가 보여 준 질문 하나를 옮겨 적습니다.</span></div>' +
+      '</div></div>';
+    h += '<div class="panel"><h2>오늘의 흐름</h2><div class="flowline">' + STEPS.slice(1).map(function(st){
+      return '<a href="#' + st.id + '"><b>STEP ' + st.num + '</b><span>' + esc(st.title) + '</span><small>' + (st.optional ? '선택 · ' : '') + st.minutes + '분</small></a>';
+    }).join('') + '</div><p style="font-size:13.5px;color:var(--muted);margin-top:10px">' + esc(C.intro.flowNote) + '</p></div>';
+    if (C.intro.prep && C.intro.prep.length) h += '<div class="panel"><h2>워크숍 전에 해 올 것</h2><ul class="plist">' + C.intro.prep.map(function(p){ return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
+    if (C.intro.schedule && C.intro.schedule.length) h += '<div class="panel" id="usage"><h2>시간표</h2><table class="t"><tbody>' + C.intro.schedule.map(function(r){ return '<tr><td style="width:90px"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      (C.intro.usage && C.intro.usage.length ? '<ul class="plist" style="margin-top:12px">' + C.intro.usage.map(function(p){ return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+    if (C.intro.roles && C.intro.roles.length) h += '<div class="panel"><h2>Research Assistant와 Claude 나눠 쓰기</h2><table class="t"><tbody>' + C.intro.roles.map(function(r){ return '<tr><td style="width:180px"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    h += '<div class="panel"><h2>샘플 연구는 예시입니다</h2>' + C.intro.sample.map(function(p){ return '<p>' + esc(p) + '</p>'; }).join('') + '</div>';
+    if (C.intro.remember && C.intro.remember.length) h += '<div class="panel"><h2>오늘 기억할 것</h2><table class="t"><tbody>' + C.intro.remember.map(function(r){ return '<tr><td style="width:180px"><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    h += '<div class="pager"><span></span><a class="next" href="#' + STEPS[0].id + '"><small>다음</small>STEP 0 · ' + esc(STEPS[0].title) + '</a></div>';
+    return h;
+  }
+
+  function stepPage(st){
+    var c = stepCount(st);
+    var h = STOREWARN + '<div class="phead"><div class="kick">STEP ' + st.num + ' · ' + st.minutes + '분</div><h1>' + esc(st.title) + '</h1><p class="one">' + esc(st.oneLine) + '</p>' +
+      '<div class="meta"><span class="chip out">끝나면 손에 남는 것 · ' + esc(st.outcome) + '</span><span class="chip">' + (st.optional ? '선택 STEP' : '완료 ' + c.done + '/' + c.total) + '</span></div>' +
+      '<div class="minimap">' + st.substeps.map(function(sub){ return '<a class="' + (isDone(sub) ? 'ok' : '') + '" href="#' + st.id + '/' + sub.id + '">' + esc(sub.id + ' ' + sub.title) + '</a>'; }).join('') + '</div></div>';
+    var i = STEPS.indexOf(st), prev = STEPS[i - 1], next = STEPS[i + 1];
+    if (st.optional && next) h += '<div class="note warn"><b>선택 STEP입니다.</b> STEP ' + prev.num + '를 일찍 마친 사람만 합니다. 진도율에는 들어가지 않습니다. 시간이 빠듯하면 <a href="#' + next.id + '">STEP ' + next.num + ' ' + esc(next.title) + '(으)로 건너뛰기</a></div>';
+    var firstOpen = st.substeps.filter(function(s){ return !isDone(s); })[0];
+    st.substeps.forEach(function(sub){ h += subCard(st, sub, firstOpen && firstOpen.id === sub.id); });
+    if (st.homework) h += '<div class="note"><b>집에서 해 볼 것</b> ' + esc(st.homework) + '</div>';
+    if (st.output && st.output.fields && st.output.fields.length) {
+      h += '<div class="outbox"><h2>' + esc(st.output.title || ('STEP ' + st.num + ' 결과 정리')) + '</h2>' +
+        st.output.fields.map(fieldHTML).join('') + '</div>';
+    }
+    h += '<div class="pager">' + (prev ? '<a href="#' + prev.id + '"><small>이전</small>STEP ' + prev.num + ' · ' + esc(prev.title) + '</a>' : '<a href="#start"><small>이전</small>처음 오셨나요</a>') +
+      (next ? '<a class="next" href="#' + next.id + '"><small>다음' + (next.optional ? ' (선택)' : '') + '</small>STEP ' + next.num + ' · ' + esc(next.title) + '</a>' : '<a class="next" href="#package"><small>다음</small>내 연구 질문 패키지</a>') + '</div>';
+    var after = STEPS[i + 2];
+    if (next && next.optional && after) h += '<p style="text-align:right;font-size:13.5px;margin-top:8px"><a href="#' + after.id + '">STEP ' + next.num + ' 건너뛰고 STEP ' + after.num + ' · ' + esc(after.title) + '(으)로 →</a></p>';
+    return h;
+  }
+
+  function fieldHTML(f){
+    var v = esc(S.f[f.id] || '');
+    var input = f.type === 'long'
+      ? '<textarea data-f="' + f.id + '" id="f-' + f.id + '" rows="3">' + v + '</textarea>'
+      : '<input data-f="' + f.id + '" id="f-' + f.id + '" value="' + v + '">';
+    return '<div class="fld"><label for="f-' + f.id + '">' + esc(f.label) + '</label>' + (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '') + input +
+      (f.options && f.options.length ? '<div class="opts">' + f.options.map(function(o){ return '<button type="button" class="opt" data-opt="' + f.id + '" data-o="' + esc(o) + '">+ ' + esc(o) + '</button>'; }).join('') + '</div>' : '') +
+      (f.sample ? '<div class="eg"><b>샘플</b> ' + esc(f.sample) + '</div>' : '') + '</div>';
+  }
+
+  function subCard(st, sub, open){
+    var done = isDone(sub);
+    var h = '<details class="card' + (done ? ' isdone' : '') + '" id="sub-' + sub.id + '"' + (open ? ' open' : '') + '><summary>' +
+      '<span class="sid">' + esc(sub.id) + '</span><span class="stitle">' + esc(sub.title) + '</span>' +
+      (sub.mode === '강사 시연' ? '<span class="badge demo">강사 시연</span>' : '') + (sub.mode === '선택' ? '<span class="badge opt">선택</span>' : '') +
+      (sub.badge ? '<span class="badge zone">' + esc(sub.badge) + '</span>' : '') +
+      (done ? '<span class="badge ok">완료</span>' : '') + '<span class="sm">' + (sub.minutes ? sub.minutes + '분' : '') + '</span><span class="caret"></span></summary><div class="cbody">';
+    if (sub.why) h += '<div class="why"><b>왜 하나요</b> ' + esc(sub.why) + '</div>';
+    var n = 0;
+    if (sub.before && sub.before.length) {
+      h += '<div class="beat"><span class="bn">' + (++n) + '</span><h3>먼저 적기</h3>' +
+        sub.before.map(function(b){ return fieldHTML({ id: b.id, label: b.label, hint: b.hint, type: b.type, sample: b.sample, options: b.options }); }).join('') + '</div>';
+    }
+    if (sub.files && sub.files.length) {
+      h += '<div class="beat"><span class="bn">' + (++n) + '</span><h3>파일 내려받기</h3><p class="sub">세 파일을 작업 폴더 맨 위에 넣습니다.</p><div class="dlrow">' +
+        sub.files.map(function(fn){ return '<button class="btn" type="button" data-dl="' + esc(fn) + '">' + esc(fn) + '</button>'; }).join('') + '</div></div>';
+    }
+    if (sub.template) {
+      var mine = fill(sub, 'mine');
+      var tab = S.tab[sub.id] || 'mine';
+      var hasSample = (sub.before || []).some(function(b){ return b.sample; }) || (sub.sample && (sub.sample.promptNote || (sub.sample.followups || []).length));
+      h += '<div class="beat"><span class="bn">' + (++n) + '</span><h3>프롬프트 보내기</h3>';
+      if (hasSample) h += '<div class="tabs"><button type="button" class="tab' + (tab === 'mine' ? ' on' : '') + '" data-tab="' + sub.id + '" data-v="mine">내 연구용</button><button type="button" class="tab' + (tab === 'sample' ? ' on' : '') + '" data-tab="' + sub.id + '" data-v="sample">샘플 주제로 채운 예시</button></div>';
+      h += '<div data-pane="' + sub.id + '"' + (tab === 'mine' ? '' : ' hidden') + '><div class="pbox"><button class="copy" type="button" data-copy="' + sub.id + '">복사</button><pre data-prompt="' + sub.id + '">' + mine.html + '</pre></div>' +
+        '<div class="pnote' + (mine.missing.length ? ' warn' : '') + '" data-miss="' + sub.id + '">' + missMsg(mine.missing) + '</div></div>';
+      if (hasSample) {
+        var smp = fill(sub, 'sample');
+        h += '<div data-pane-s="' + sub.id + '"' + (tab === 'sample' ? '' : ' hidden') + '><div class="pbox"><pre>' + smp.html + '</pre></div>';
+        if (sub.sample && sub.sample.promptNote) h += '<div class="follow"><b>샘플에서 바꾼 점</b><p>' + esc(sub.sample.promptNote) + '</p></div>';
+        if (sub.sample && sub.sample.followups && sub.sample.followups.length) h += '<div class="follow"><b>샘플에서 이어서 보낸 요청</b>' + sub.sample.followups.map(function(f){ return '<p>"' + esc(f.text) + '"<br><span style="color:var(--muted)">' + esc(f.why) + '</span></p>'; }).join('') + '</div>';
+        h += '</div>';
+      }
+      h += '<div class="rows">' + (sub.aiDoes ? '<div class="row"><span class="k">Claude가 하는 일</span><span>' + esc(sub.aiDoes) + '</span></div>' : '') +
+        (sub.iPick ? '<div class="row pick"><span class="k">내가 고르는 것</span><span>' + esc(sub.iPick) + '</span></div>' : '') + '</div></div>';
+    }
+    if (sub.items && sub.items.length) {
+      h += '<div class="beat"><span class="bn">' + (++n) + '</span><h3>' + esc(sub.itemsTitle || '하나씩 확인하기') + '</h3>' +
+        sub.items.map(function(it){ return '<label class="checkline"><input type="checkbox" data-chk="' + it.id + '"' + (S.chk[it.id] ? ' checked' : '') + '><span><b>' + esc(it.label) + '</b>' + (it.hint ? '<br><span style="color:var(--muted);font-size:13px">' + esc(it.hint) + '</span>' : '') + '</span></label>'; }).join('') + '</div>';
+    }
+    var sm = sub.sample;
+    if (sm && sm.hooks && sm.hooks.length) {
+      h += '<div class="beat"><span class="bn">' + (++n) + '</span><h3>질문 고르기</h3>';
+      if ((sm.result && sm.result.length) || (sm.images && sm.images.length) || (sm.aiError && sm.aiError.title)) {
+        h += '<details class="ex"><summary>샘플 연구 결과 보기</summary><div class="exb">' +
+          (sm.result && sm.result.length ? '<ul class="res">' + sm.result.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+          (sm.images && sm.images.length ? '<div class="figs">' + sm.images.map(function(im){ return '<figure data-img="' + esc(im.src) + '" data-cap="' + esc(im.caption) + '"><img src="' + esc(im.src) + '" alt="' + esc(im.caption) + '" loading="lazy"><figcaption>' + esc(im.caption) + '</figcaption></figure>'; }).join('') + '</div>' : '') +
+          (sm.aiError && sm.aiError.title ? '<div class="err"><b>AI가 틀린 곳 · ' + esc(sm.aiError.title) + '</b>' + esc(sm.aiError.text) + '</div>' : '') +
+          '</div></details>';
+      }
+      if (false) h += '<details class="ex"' + (done ? '' : ' open') + '><summary>질문 훅 예시 (샘플 결과로 만든 질문)</summary><div class="exb"><div class="hooks">' +
+        sm.hooks.map(function(q, i){ return '<div class="hook"><span class="d">' + DIRS[i] + '</span><span>' + esc(q) + '</span></div>'; }).join('') + '</div>' +
+        (sm.pick && sm.pick.question ? '<div class="samplepick"><b>샘플 연구자가 이어 간 것</b>' + (sm.pick.real ? '<span class="tag real">실제 기록</span>' : '<span class="tag eg">예시</span>') + '<br>' + esc(sm.pick.question) + (sm.pick.why ? '<br><span>이유: ' + esc(sm.pick.why) + '</span>' : '') + '</div>' : '') +
+        '</div></details>';
+      h += '<div class="mine">' + fieldHTML({ id: 'q:' + sub.id, label: '내가 고른 질문', hint: '', type: 'long' }) +
+        fieldHTML({ id: 'w:' + sub.id, label: '왜 이게 궁금한가요? (선택)', hint: '', type: 'short' }) +
+        '<label class="checkline"><input type="checkbox" data-chk="h:' + sub.id + '"' + (S.chk['h:' + sub.id] ? ' checked' : '') + '><span><b>이번엔 건너뛰기</b></span></label></div>';
+      if (sub.check) h += '<label class="checkline"><input type="checkbox" data-chk="c:' + sub.id + '"' + (S.chk['c:' + sub.id] ? ' checked' : '') + '><span><b>직접 확인하기</b> ' + esc(sub.check) + '</span></label>';
+      h += '</div>';
+    } else if (sub.check) {
+      h += '<label class="checkline"><input type="checkbox" data-chk="c:' + sub.id + '"' + (S.chk['c:' + sub.id] ? ' checked' : '') + '><span><b>직접 확인하기</b> ' + esc(sub.check) + '</span></label>';
+    }
+    var ok = canDone(sub);
+    h += '<div class="donebar"><button type="button" class="donebtn' + (done ? ' isdone' : '') + '" data-done="' + sub.id + '"' + (!ok && !done ? ' disabled' : '') + '>' + (done ? '완료함 (다시 누르면 취소)' : '이 단계 완료') + '</button>' +
+      '<span class="msg" data-donemsg="' + sub.id + '">' + doneMsg(sub) + '</span></div>';
+    h += '</div></details>';
+    return h;
+  }
+  function missMsg(miss){ return miss.length ? '아직 비어 있는 칸: ' + miss.join(', ') + ' (먼저 적기에서 채우면 자동으로 들어갑니다)' : '빈칸이 모두 채워졌습니다. 복사해서 보내세요.'; }
+  function doneMsg(sub){
+    if (isDone(sub)) return '';
+    if (canDone(sub)) return '';
+    if (sub.items && sub.items.length) return '모든 항목을 확인하면 완료할 수 있습니다.';
+    return '\'내가 고른 질문\'을 적거나 \'이번엔 건너뛰기\'를 고르면 완료할 수 있습니다.';
+  }
+
+  /* ---------- 패키지 ---------- */
+  function questionFlow(){
+    var out = [];
+    STEPS.forEach(function(st){ st.substeps.forEach(function(sub){
+      var q = val('q:' + sub.id); if (q) out.push({ st: st, sub: sub, q: q, w: val('w:' + sub.id) });
+    }); });
+    return out;
+  }
+  function packagePage(){
+    var h = STOREWARN + '<div class="phead"><div class="kick">정리</div><h1>내 연구 질문 패키지</h1><p class="one">각 STEP에서 적은 결과와 고른 질문이 여기에 자동으로 모입니다. 내려받아 작업 폴더의 연구자_노트.md 옆에 두고, 워크숍 이후 제출 자료로 다듬습니다.</p>' +
+      '<div class="dlrow"><button class="btn primary" type="button" data-act="export-md">마크다운 파일로 내려받기</button><button class="btn" type="button" data-act="copy-md">전체 복사</button><button class="btn" type="button" data-act="skill">스킬 내려받기</button><button class="btn" type="button" data-act="backup">백업 파일 저장</button><label class="btn" style="display:inline-block">백업 불러오기<input type="file" accept="application/json,.json" data-act="restore" hidden></label></div></div>';
+    h += '<div class="panel"><h2>시작할 때 질문과 최종 핵심 질문</h2><table class="t"><tbody>' +
+      compareRows().map(function(r){ return '<tr><td style="width:34%"><b>' + esc(r.label) + '</b></td><td>' + (val(r.id) ? esc(val(r.id)).replace(/\n/g, '<br>') : '<span class="empty">아직 적지 않았습니다 · <a href="#' + r.go + '">바로 가기</a></span>') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    h += '<div class="panel"><h2>단계별 스킬</h2><p>오늘 쓴 프롬프트를 Claude Code 스킬 파일(SKILL.md) 하나로 묶었습니다. 작업 폴더에 <b>.claude/skills/research-question-finder/</b> 폴더를 만들고 이 파일을 넣으면, 다음부터 Claude Code에서 <b>/research-question-finder</b>로 불러 쓸 수 있습니다.</p><div class="dlrow"><button class="btn" type="button" data-act="skill">SKILL.md 내려받기</button></div></div>';
+    h += '<div class="panel"><h2>STEP별 결과</h2><table class="t"><tbody>';
+    STEPS.forEach(function(st){ (st.output && st.output.fields || []).forEach(function(f){
+      h += '<tr><td style="width:34%"><small style="color:var(--faint);font-weight:700">STEP ' + st.num + '</small><br><b>' + esc(f.label) + '</b></td><td>' + (val(f.id) ? esc(val(f.id)).replace(/\n/g, '<br>') : '<span class="empty">아직 적지 않았습니다 · <a href="#' + st.id + '">STEP ' + st.num + ' 바로 가기</a></span>') + '</td></tr>';
+    }); });
+    h += '</tbody></table></div>';
+    var flow = questionFlow();
+    h += '<div class="panel"><h2>내 질문의 흐름</h2>' +
+      (flow.length ? '<ol class="flow-q">' + flow.map(function(x){ return '<li><small>' + esc(x.sub.id + ' ' + x.sub.title) + '</small>' + esc(x.q) + (x.w ? '<div class="w">왜: ' + esc(x.w) + '</div>' : '') + '</li>'; }).join('') + '</ol>' : '<p class="empty">아직 고른 질문이 없습니다.</p>') + '</div>';
+    h += '<div class="panel"><h2>마무리 체크</h2>' +
+      C.closing.map(function(it){ return '<label class="checkline"><input type="checkbox" data-chk="' + it.id + '"' + (S.chk[it.id] ? ' checked' : '') + '><span><b>' + esc(it.label) + '</b>' + (it.hint ? '<br><span style="color:var(--muted);font-size:13px">' + esc(it.hint) + '</span>' : '') + '</span></label>'; }).join('') + '</div>';
+    return h;
+  }
+  function compareRows(){
+    return [
+      { id: 's0_question', label: '시작할 때 내 질문', go: 'step0/0-2' },
+      { id: 'o6_rq', label: '최종 핵심 연구 질문', go: 'step6' },
+      { id: 'o6_change', label: '달라진 점', go: 'step6' }
+    ];
+  }
+  function exportMD(){
+    var d = new Date(), ds = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var L = ['# 연구자 노트 (교안에서 내보냄, ' + ds + ')', '', '진도 ' + progress().pct + '%', ''];
+    L.push('## 시작할 때 질문과 최종 핵심 질문', '');
+    compareRows().forEach(function(r){ L.push('- ' + r.label + ': ' + (val(r.id) || '(아직 적지 않음)')); });
+    L.push('');
+    STEPS.forEach(function(st){
+      L.push('## STEP ' + st.num + ' · ' + st.title, '');
+      st.substeps.forEach(function(sub){
+        var lines = [];
+        (sub.before || []).forEach(function(b){ if (val(b.id)) lines.push('- ' + b.label + ': ' + val(b.id)); });
+        if (val('q:' + sub.id)) lines.push('- 질문 훅에서 고른 질문: ' + val('q:' + sub.id));
+        if (val('w:' + sub.id)) lines.push('- 왜 궁금한가: ' + val('w:' + sub.id));
+        if (lines.length || isDone(sub)) { L.push('### ' + sub.id + ' ' + sub.title + (isDone(sub) ? ' (완료)' : '')); L.push.apply(L, lines); L.push(''); }
+      });
+      var outs = (st.output && st.output.fields || []).filter(function(f){ return val(f.id); });
+      if (outs.length) { L.push('### STEP ' + st.num + ' 결과'); outs.forEach(function(f){ L.push('- ' + f.label + ': ' + val(f.id)); }); L.push(''); }
+    });
+    var flow = questionFlow();
+    if (flow.length) { L.push('## 내 질문의 흐름', ''); flow.forEach(function(x, i){ L.push((i + 1) + '. [' + x.sub.id + '] ' + x.q + (x.w ? ' / 왜: ' + x.w : '')); }); L.push(''); }
+    return L.join('\n');
+  }
+  function skillMD(){
+    var L = ['---', 'name: research-question-finder',
+      'description: 학술 DB(Web of Science·Scopus)와 Claude로 선행연구를 따라가며 나의 핵심 연구 질문을 찾는 단계별 프롬프트 모음. 연구 대상 정하기, 검색식 완성, 논문 모으기와 연구 지형도, 핵심 논문 읽기, 연구 질문 모으기, 핵심 연구 질문 정하기를 진행할 때 쓴다.',
+      '---', '', '# 핵심 연구 질문 찾기', '',
+      '연세대 BK21 대학원생 워크숍 교안의 단계별 프롬프트를 스킬로 옮긴 것이다. 작업 원칙은 작업 폴더의 CLAUDE.md를 따른다.', '',
+      '## 쓰는 법', '',
+      '- 사용자가 단계 번호(예: 2-2)나 이름을 말하면 그 단계의 프롬프트를 따른다.',
+      '- `{ }` 칸은 사용자에게 먼저 묻는다. 칸이 비어 있으면 작업을 시작하지 않는다.',
+      '- 검색 건수를 못 채우면 검색식을 마음대로 풀어 다시 돌리지 않고 멈춰서 알린다.',
+      '- 집에서 다시 돌릴 때는 2-2에서 DB별 30건 대신 전체 결과를 내보내 2-4에 넘긴다. 100건이 넘으면 나눠 읽는다.', ''];
+    STEPS.forEach(function(st){
+      var subs = st.substeps.filter(function(s){ return s.template; });
+      if (!subs.length) return;
+      L.push('## STEP ' + st.num + ' · ' + st.title + (st.optional ? ' (선택)' : ''), '', st.oneLine, '');
+      subs.forEach(function(sub){
+        L.push('### ' + sub.id + ' ' + sub.title + (sub.mode === '선택' ? ' (선택)' : ''), '');
+        if (sub.why) L.push(sub.why, '');
+        L.push('```', sub.template.replace(/\{\{([\w-]+)\}\}/g, function(m, id){ return '{' + fieldLabel(sub, id) + '}'; }), '```', '');
+      });
+    });
+    return L.join('\n');
+  }
+
+  function errorsPage(){
+    var h = '<div class="phead"><div class="kick">검증 사례</div><h1>AI가 틀린 곳 모음</h1><p class="one">샘플 연구에서 학술 DB의 AI 기능과 Claude가 틀린 장면입니다. 같은 실수가 내 연구에서도 나올 수 있으니 결과를 받을 때마다 확인하세요.</p></div>';
+    STEPS.forEach(function(st){ st.substeps.forEach(function(sub){
+      var e = sub.sample && sub.sample.aiError; if (!e || !e.title) return;
+      h += '<div class="panel"><small style="color:var(--faint);font-weight:700">STEP ' + st.num + ' · ' + esc(sub.id + ' ' + sub.title) + '</small><h2 style="margin-top:4px">' + esc(e.title) + '</h2><p>' + esc(e.text) + '</p>' +
+        (sub.sample.images && sub.sample.images.length ? '<div class="figs">' + sub.sample.images.map(function(im){ return '<figure data-img="' + esc(im.src) + '" data-cap="' + esc(im.caption) + '"><img src="' + esc(im.src) + '" alt="' + esc(im.caption) + '" loading="lazy"><figcaption>' + esc(im.caption) + '</figcaption></figure>'; }).join('') + '</div>' : '') +
+        '<p style="margin-top:10px"><a href="#' + st.id + '/' + sub.id + '">이 세부 단계로 가기</a></p></div>';
+    }); });
+    return h;
+  }
+
+  /* ---------- 이벤트 ---------- */
+  var main = $('#main');
+  main.addEventListener('input', function(e){
+    var t = e.target, id = t.getAttribute('data-f'); if (!id) return;
+    S.f[id] = t.value; save();
+    var hit = findSubByField(id);
+    if (hit) refreshSub(hit);
+  });
+  function findSubByField(id){
+    var m = /^[qw]:(.+)$/.exec(id); if (m) return findSub(m[1]);
+    for (var i = 0; i < STEPS.length; i++) for (var j = 0; j < STEPS[i].substeps.length; j++) {
+      var sub = STEPS[i].substeps[j]; if ((sub.before || []).some(function(b){ return b.id === id; })) return { st: STEPS[i], sub: sub };
+    }
+    return null;
+  }
+  function refreshSub(hit){
+    var sub = hit.sub;
+    var pre = $('[data-prompt="' + sub.id + '"]');
+    if (pre) { var r = fill(sub, 'mine'); pre.innerHTML = r.html; var mm = $('[data-miss="' + sub.id + '"]'); mm.textContent = missMsg(r.missing); mm.classList.toggle('warn', !!r.missing.length); }
+    var btn = $('[data-done="' + sub.id + '"]');
+    if (btn && !isDone(sub)) { btn.disabled = !canDone(sub); $('[data-donemsg="' + sub.id + '"]').textContent = doneMsg(sub); }
+  }
+  main.addEventListener('change', function(e){
+    var t = e.target;
+    var ck = t.getAttribute('data-chk');
+    if (ck) { S.chk[ck] = t.checked; save(); var m = findSubByItem(ck); if (m) refreshSub(m); return; }
+    if (t.getAttribute('data-act') === 'restore' && t.files && t.files[0]) {
+      var rd = new FileReader();
+      rd.onload = function(){ try { var p = JSON.parse(rd.result); if (!p || typeof p !== 'object' || !p.f) throw 0; S.f = p.f || {}; S.done = p.done || {}; S.chk = p.chk || {}; S.tab = p.tab || {}; save(); render(); toast('백업을 불러왔습니다'); } catch (er) { toast('백업 파일을 읽지 못했습니다'); } };
+      rd.readAsText(t.files[0], 'utf-8');
+    }
+  });
+  function findSubByItem(id){
+    var m = /^[ch]:(.+)$/.exec(id); if (m) return findSub(m[1]);
+    for (var i = 0; i < STEPS.length; i++) for (var j = 0; j < STEPS[i].substeps.length; j++) {
+      var sub = STEPS[i].substeps[j]; if ((sub.items || []).some(function(it){ return it.id === id; })) return { st: STEPS[i], sub: sub };
+    }
+    return null;
+  }
+  main.addEventListener('click', function(e){
+    var t = e.target.closest('button, figure[data-img]'); if (!t) return;
+    var v;
+    if ((v = t.getAttribute('data-copy'))) {
+      var hit = findSub(v), r = fill(hit.sub, 'mine');
+      copyText(r.text).then(function(){ t.textContent = '복사됨'; t.classList.add('ok'); setTimeout(function(){ t.textContent = '복사'; t.classList.remove('ok'); }, 1400); toast(r.missing.length ? '복사했습니다. 빈칸 ' + r.missing.length + '개가 남아 있어요' : '복사했습니다'); }, function(){ toast('복사하지 못했습니다. 직접 선택해 복사하세요'); });
+    } else if ((v = t.getAttribute('data-tab'))) {
+      var which = t.getAttribute('data-v'); S.tab[v] = which; save();
+      $$('[data-tab="' + v + '"]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v') === which); });
+      $('[data-pane="' + v + '"]').hidden = which !== 'mine'; var ps = $('[data-pane-s="' + v + '"]'); if (ps) ps.hidden = which !== 'sample';
+    } else if ((v = t.getAttribute('data-done'))) {
+      var h2 = findSub(v); if (!h2) return;
+      if (isDone(h2.sub)) delete S.done[v]; else { if (!canDone(h2.sub)) return; S.done[v] = true; }
+      save();
+      var card = $('#sub-' + v); var nextOpen = !isDone(h2.sub);
+      card.outerHTML = subCard(h2.st, h2.sub, nextOpen);
+      updateProgress();
+      if (isDone(h2.sub)) {
+        toast('완료했습니다');
+        var subs = h2.st.substeps, k = subs.indexOf(h2.sub), nx = subs.slice(k + 1).filter(function(s){ return !isDone(s); })[0];
+        if (nx) { var el = $('#sub-' + nx.id); if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); } }
+      }
+      var mm = $('.minimap'); if (mm) mm.innerHTML = h2.st.substeps.map(function(sub){ return '<a class="' + (isDone(sub) ? 'ok' : '') + '" href="#' + h2.st.id + '/' + sub.id + '">' + esc(sub.id + ' ' + sub.title) + '</a>'; }).join('');
+      var chip = $$('.phead .chip')[1]; if (chip && !h2.st.optional) { var c = stepCount(h2.st); chip.textContent = '완료 ' + c.done + '/' + c.total; }
+    } else if ((v = t.getAttribute('data-opt'))) {
+      var cur = (S.f[v] || '').replace(/[\s,]+$/, ''), add = t.getAttribute('data-o');
+      if (cur.indexOf(add) < 0) { S.f[v] = cur ? cur + ', ' + add : add; save(); }
+      var fe = document.getElementById('f-' + v); if (fe) fe.value = S.f[v] || '';
+      var fh = findSubByField(v); if (fh) refreshSub(fh);
+    } else if ((v = t.getAttribute('data-dl'))) {
+      download(v, fileText(v));
+    } else if ((v = t.getAttribute('data-act'))) {
+      if (v === 'export-md') download('연구자_노트_교안내보내기.md', exportMD());
+      else if (v === 'copy-md') copyText(exportMD()).then(function(){ toast('복사했습니다'); }, function(){ toast('복사하지 못했습니다'); });
+      else if (v === 'skill') download('SKILL.md', skillMD());
+      else if (v === 'backup') download('교안_백업.json', JSON.stringify(S, null, 1), 'application/json');
+    } else if ((v = t.getAttribute('data-img'))) {
+      var lb = $('#lb'); $('img', lb).src = v; $('p', lb).textContent = t.getAttribute('data-cap') || ''; lb.classList.add('on');
+    }
+  });
+  function fileText(name){
+    var t = FILES[name] || '';
+    if (name === 'CLAUDE.md') {
+      if (val('s0_who')) t = t.replace('{전공 / 석사·박사 / 학기}', val('s0_who'));
+      if (val('s0_interest')) t = t.replace('{한 문장. 아직 연구 주제가 정해지지 않았으면 넓게 적는다}', val('s0_interest'));
+    }
+    return t;
+  }
+  $('#lb').addEventListener('click', function(){ this.classList.remove('on'); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') $('#lb').classList.remove('on'); });
+  $('#menuBtn').addEventListener('click', function(){ $('#side').classList.toggle('open'); });
+  document.querySelector('.top').addEventListener('click', function(e){ var b = e.target.closest('[data-go]'); if (b) location.hash = b.getAttribute('data-go'); });
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+</body>
+</html>
